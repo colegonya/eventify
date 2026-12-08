@@ -31,7 +31,7 @@ test.afterEach(async () => {
 });
 
 test("every page opens on the current semester, not the oldest", async ({ page }) => {
-  for (const path of ["/calendar", "/budget", "/contacts"]) {
+  for (const path of ["/calendar", "/budget", "/contacts", "/notes"]) {
     await page.goto(path);
     await expect(openSemester(page)).toHaveText("E2E Semester");
   }
@@ -44,7 +44,7 @@ test("the chosen semester stays chosen across tabs", async ({ page }) => {
 
   const nav = page.getByRole("navigation");
   // Drinks has no semester of its own, but passing through it keeps the choice.
-  for (const tab of ["Budget", "Drinks", "Contacts", "Calendar"]) {
+  for (const tab of ["Budget", "Drinks", "Contacts", "Notes", "Calendar"]) {
     await nav.getByRole("link", { name: tab }).click();
     await expect(page).toHaveURL(new RegExp(`/${tab.toLowerCase()}\\?semester=e2e-next`));
     if (tab !== "Drinks") await expect(openSemester(page)).toHaveText("E2E Next");

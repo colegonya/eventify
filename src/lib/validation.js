@@ -14,6 +14,7 @@ export const LIMITS = {
   name: 120,
   shortName: 60,
   notes: 2000,
+  semesterNotes: 20000,
   phone: 30,
   url: 500,
   lineItems: 50,
