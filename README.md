@@ -11,6 +11,7 @@ What you call yourselves and what you call a term are yours to set: "Chapter" an
 - **Categories**: event categories (Mixer, Formal, Philanthropy, etc.) are data you own, not hardcoded. Add, edit, recolor, or delete them from the Categories tab without touching any code.
 - **Drink & supply calculator**: per-event cost estimates, with an "Autofill" button that pulls from editable presets per category. The whole catalog — drink groups, items, prices — is yours to edit from the Drinks tab.
 - **Contacts**: a per-semester list of other orgs' social chairs and where things stand with each one.
+- **Notes**: one free-form page per semester, where outgoing officers can tell the next ones what needs to happen.
 - **Calendar export**: a one-time `.ics` export of your chapter's own hosted events.
 - **Your vocabulary**: set what the app calls your organization and your terms from Settings, so it reads like your org instead of someone else's.
 - **Passcode-gated access**: one shared passcode for the whole exec board. No per-user accounts to manage, and you can change it from the Settings tab when officers turn over.
@@ -59,7 +60,7 @@ All of this is done in the running app. No code edits, no redeploys.
 
 - **Name and colors**: the Settings tab. Pick colors with a swatch picker or paste hex codes; leave a color blank for the default.
 - **Passcode**: the Settings tab. Changing it signs out every other browser, which is what you want when officers turn over. You stay signed in. Otherwise a login lasts 30 days from the last time that browser used the app, and **Sign out** in the tab bar ends it on a shared computer.
-- **Semesters**: the Settings tab, or "Add or edit semesters…" in the semester dropdown on the Calendar and Budget tabs. Add one each term, rename them, move their dates, or delete one (which deletes its events, game days, and contacts too).
+- **Semesters**: the Settings tab, or "Add or edit semesters…" in the semester dropdown on the Calendar and Budget tabs. Add one each term, rename them, move their dates, or delete one (which deletes its events, game days, contacts, and notes too).
 - **Event categories**: the Categories tab. Add, rename, recolor, or delete them as you like. Each category can also be marked as netting revenue (cost offset by income, like a philanthropy event), excluded from the budget total (Recruitment, say), or flagged as another org's event (kept out of your budget and calendar export).
 - **Drinks & supply catalog**: the Drinks tab — drink groups and items with prices, plus each category's typical autofill quantities.
 

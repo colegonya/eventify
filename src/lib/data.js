@@ -182,6 +182,8 @@ export async function deleteSemester(id) {
     throw new Error("Cannot delete the only remaining semester.");
   }
   await kv.del(KEYS.events(id), KEYS.markers(id), KEYS.contacts(id));
+  // Ids come from labels, so a recreated semester would inherit these.
+  await kv.hdel(KEYS.semesterNotes, id);
 
   const orphaned = (await getEquipmentItems()).filter((item) => item.purchasedSemesterId === id);
   if (orphaned.length > 0) {
@@ -226,6 +228,16 @@ export async function saveContactChanges(semesterId, upserts, deletedIds) {
     withSortOrders(await getContacts(semesterId), upserts),
     deletedIds,
   );
+}
+
+export async function getSemesterNotes(semesterId) {
+  await ensureMigrated();
+  return (await kv.hget(KEYS.semesterNotes, semesterId))?.text ?? "";
+}
+
+export async function saveSemesterNotes(semesterId, text) {
+  await ensureMigrated();
+  await kv.hset(KEYS.semesterNotes, { [semesterId]: { text } });
 }
 
 export async function getDrinkPresets() {

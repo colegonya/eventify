@@ -16,6 +16,10 @@ export const KEYS = {
   drinkItems: "v2:drinkItems",
   // Field: category id. Value: { [itemId]: quantity }.
   drinkPresets: "v2:drinkPresets",
+  // Field: semester id. Value: { text }. Kept off the semester record, which
+  // Settings and Budget rewrite whole. An object because the Upstash client
+  // JSON-parses reads, so a bare "2027" would come back as a number.
+  semesterNotes: "v2:semesterNotes",
   events: (semesterId) => `v2:events:${semesterId}`,
   markers: (semesterId) => `v2:markers:${semesterId}`,
   contacts: (semesterId) => `v2:contacts:${semesterId}`,

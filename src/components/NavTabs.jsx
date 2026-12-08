@@ -10,6 +10,7 @@ const TABS = [
   { href: "/categories", label: "Categories" },
   { href: "/drinks", label: "Drinks" },
   { href: "/contacts", label: "Contacts" },
+  { href: "/notes", label: "Notes" },
   { href: "/settings", label: "Settings" },
 ];
 
