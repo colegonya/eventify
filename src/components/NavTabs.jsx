@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { signOutAction } from "@/lib/actions";
 
 const TABS = [
@@ -15,6 +15,10 @@ const TABS = [
 
 export function NavTabs() {
   const pathname = usePathname();
+  // Carried onto every tab, including the ones with no semester of their own,
+  // so passing through Drinks or Settings doesn't lose the choice.
+  const semester = useSearchParams().get("semester");
+  const query = semester ? `?${new URLSearchParams({ semester })}` : "";
 
   return (
     <nav className="flex gap-0 overflow-x-auto px-1 sm:gap-1 sm:px-4 md:px-6">
@@ -23,7 +27,7 @@ export function NavTabs() {
         return (
           <Link
             key={tab.href}
-            href={tab.href}
+            href={`${tab.href}${query}`}
             aria-current={active ? "page" : undefined}
             className={`shrink-0 border-b-2 px-1 py-2.5 text-[11px] font-semibold tracking-wide uppercase transition-colors sm:px-3 sm:text-[13px] ${
               active
