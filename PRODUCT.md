@@ -30,7 +30,7 @@ Not a generic calendar app. It's shaped by mechanics a generic tool has no conce
 
 ## Capabilities and Constraints
 
-- Calendar (month/week grid), Budget (spend tracking + equipment wishlist), Contacts (other orgs' social chairs), Categories (user-owned, colorable), Autofill (drink/supply presets per category), Settings (branding, passcode, semesters), plus first-run Setup and passcode Login.
+- Calendar (month/week grid), Budget (spend tracking + equipment wishlist), Contacts (other orgs' social chairs), Notes (one free-form handover page per semester), Categories (user-owned, colorable), Autofill (drink/supply presets per category), Settings (branding, passcode, semesters), plus first-run Setup and passcode Login.
 - Every deployment's brand colors are CSS custom properties (`--color-brand-primary`, `--color-brand-accent`, `--color-brand-accent-deep`, `--color-brand-ink`) that a chapter overrides at runtime from Settings. Any new visual system must read as intentional and coherent across a wide range of chapter color pairs (school colors run the full spectrum: navy/gold, crimson/white, green/white, etc.), not just the current default blue/amber demo palette. The demo default itself is free to change.
 - No chapter-specific brand assets exist in the repo (no crest, no logo) — the current template is intentionally generic so any chapter can drop in and rebrand. Greek-life visual language (letters, crests, formal-invite conventions) is fair creative material, but nothing chapter-specific should be hardcoded as if it were universal.
 - Self-hosted by non-engineers; officers manage the whole app (content and settings) without touching code after the initial deploy.
