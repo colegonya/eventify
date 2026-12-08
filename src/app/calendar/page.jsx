@@ -13,13 +13,12 @@ import {
   isSameMonth,
   isToday,
   formatISODate,
-  parseISODate,
-  addDays,
   eventDatesInRange,
   todayInTimeZone,
 } from "@/lib/dates";
 import { buildCalendarHref, readCalendarParams } from "@/lib/calendarUrl";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
+import { landingMonth, resolveSemester, semesterForRange } from "@/lib/semesters";
 import { getEditorSupportingDataAction } from "@/lib/actions";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { Legend, LegendDropdown } from "@/components/Legend";
@@ -50,18 +49,11 @@ export default async function CalendarPage({
     );
   }
 
-  const semester =
-    semesters.find((s) => s.id === params.semester) ?? semesters[0];
-
-  // Default landing month: once the semester is close (within a week of its
-  // start), open to today's month; before then — e.g. checking over the
-  // summer — keep landing on the semester start.
   // In the organization's time zone, not the server's UTC. See todayInTimeZone.
   const { timeZone } = await getBrandingSettings();
   const todayIso = todayInTimeZone(timeZone);
-  const nearStartIso = formatISODate(addDays(parseISODate(semester.startDate), -7));
-  const defaultMonth = todayIso >= nearStartIso ? todayIso.slice(0, 7) : semester.startDate.slice(0, 7);
-  const { view, month, week: weekAnchor } = readCalendarParams(params, defaultMonth);
+  const semester = resolveSemester(semesters, params.semester, todayIso);
+  const { view, month, week: weekAnchor } = readCalendarParams(params, landingMonth(semester, todayIso));
 
   // A Budget-page alert can deep-link here with the editor already open
   // (?event=X or ?new=1). When the URL suggests that, fetch the editor's
@@ -117,34 +109,33 @@ export default async function CalendarPage({
     if (value) currentParams.set(key, value);
   }
 
+  // Moving to another month or week also moves to the semester it belongs to.
+  // See semesterForRange.
+  const monthHref = (target) =>
+    buildCalendarHref(currentParams, {
+      semester: semesterForRange(semesters, semester, `${target}-01`, `${target}-31`).id,
+      month: target,
+      view: null,
+      week: null,
+    });
+  const weekHref = (target) => {
+    const days = getWeekGridDates(target);
+    return buildCalendarHref(currentParams, {
+      semester: semesterForRange(semesters, semester, formatISODate(days[0]), formatISODate(days[6])).id,
+      view: "week",
+      week: target,
+      month: null,
+    });
+  };
+
   const prevHref =
     view === "week"
-      ? buildCalendarHref(currentParams, {
-          semester: semester.id,
-          view: "week",
-          week: shiftWeek(weekAnchor, -1),
-          month: null,
-        })
-      : buildCalendarHref(currentParams, {
-          semester: semester.id,
-          month: shiftYearMonth(month, -1),
-          view: null,
-          week: null,
-        });
+      ? weekHref(shiftWeek(weekAnchor, -1))
+      : monthHref(shiftYearMonth(month, -1));
   const nextHref =
     view === "week"
-      ? buildCalendarHref(currentParams, {
-          semester: semester.id,
-          view: "week",
-          week: shiftWeek(weekAnchor, 1),
-          month: null,
-        })
-      : buildCalendarHref(currentParams, {
-          semester: semester.id,
-          month: shiftYearMonth(month, 1),
-          view: null,
-          week: null,
-        });
+      ? weekHref(shiftWeek(weekAnchor, 1))
+      : monthHref(shiftYearMonth(month, 1));
   const rangeLabel = view === "week" ? weekLabel(weekAnchor) : monthLabel(month);
 
   const monthToggleHref = buildCalendarHref(currentParams, {
@@ -164,9 +155,7 @@ export default async function CalendarPage({
   // Jumps to the range containing today, in whichever view is open. Today is
   // the organization's date (see todayInTimeZone), not the server's.
   const todayHref =
-    view === "week"
-      ? buildCalendarHref(currentParams, { semester: semester.id, view: "week", week: todayIso, month: null })
-      : buildCalendarHref(currentParams, { semester: semester.id, month: todayIso.slice(0, 7), view: null, week: null });
+    view === "week" ? weekHref(todayIso) : monthHref(todayIso.slice(0, 7));
   const unit = view === "week" ? "week" : "month";
 
   const toggle = (label, href, active) => (

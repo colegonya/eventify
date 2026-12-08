@@ -2,6 +2,7 @@ import { getContacts, getBrandingSettings } from "@/lib/data";
 import { todayInTimeZone } from "@/lib/dates";
 import { requireSemesters } from "@/lib/setup";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
+import { resolveSemester } from "@/lib/semesters";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { Masthead } from "@/components/Masthead";
 import { ContactsTable } from "@/components/ContactsTable";
@@ -21,12 +22,10 @@ export default async function ContactsPage({
     );
   }
 
-  const semester =
-    semesters.find((s) => s.id === params.semester) ?? semesters[0];
-  const [contacts, { words, timeZone }] = await Promise.all([
-    loadContacts(semester.id),
-    getBrandingSettings(),
-  ]);
+  const { words, timeZone } = await getBrandingSettings();
+  const todayISO = todayInTimeZone(timeZone);
+  const semester = resolveSemester(semesters, params.semester, todayISO);
+  const contacts = await loadContacts(semester.id);
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -44,7 +43,7 @@ export default async function ContactsPage({
         key={semester.id}
         semesterId={semester.id}
         contacts={contacts}
-        todayISO={todayInTimeZone(timeZone)}
+        todayISO={todayISO}
       />
     </div>
   );
