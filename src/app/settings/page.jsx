@@ -203,7 +203,7 @@ export default async function SettingsPage({ searchParams }) {
         <div>
           <h2 className="text-[15px] font-semibold text-brand-ink">{words.periodPlural}</h2>
           <p className="mt-0.5 text-xs text-brand-ink/75">
-            Each {words.periodLower} has its own events, contacts, and budget cap. Add
+            Each {words.periodLower} has its own events, contacts, notes, and budget cap. Add
             one every term and switch between them from the Calendar and Budget tabs.
           </p>
         </div>

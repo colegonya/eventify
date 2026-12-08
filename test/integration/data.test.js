@@ -205,6 +205,41 @@ describe("saves", () => {
     ]);
   });
 
+  it("keeps each semester's notes separate, and reads missing ones as blank", async () => {
+    const data = await setUp();
+    await data.saveSemester(spring);
+    await data.saveSemesterNotes(fall.id, "Book the band\nby October");
+
+    expect(await data.getSemesterNotes(fall.id)).toBe("Book the band\nby October");
+    expect(await data.getSemesterNotes(spring.id)).toBe("");
+  });
+
+  it("returns notes that look like a number as text", async () => {
+    const data = await setUp();
+    await data.saveSemesterNotes(fall.id, "2027");
+    expect(await data.getSemesterNotes(fall.id)).toBe("2027");
+  });
+
+  it("keeps a semester's notes when the semester is edited", async () => {
+    const data = await setUp();
+    await data.saveSemesterNotes(fall.id, "Book the band");
+    await data.saveSemester({ ...fall, label: "Fall 2026 (renamed)" });
+    expect(await data.getSemesterNotes(fall.id)).toBe("Book the band");
+  });
+
+  it("deletes a semester's notes with it, so one recreated under the same id starts blank", async () => {
+    const data = await setUp();
+    await data.saveSemester(spring);
+    await data.saveSemesterNotes(fall.id, "Keep these");
+    await data.saveSemesterNotes(spring.id, "Book the band");
+
+    await data.deleteSemester(spring.id);
+    await data.saveSemester(spring);
+
+    expect(await data.getSemesterNotes(spring.id)).toBe("");
+    expect(await data.getSemesterNotes(fall.id)).toBe("Keep these");
+  });
+
   it("renames the chapter only on the events it hosted", async () => {
     const data = await setUp();
     await data.saveEvent({ ...event("ours", "Mixer"), host: "Pike" });

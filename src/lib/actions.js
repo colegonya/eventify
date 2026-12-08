@@ -17,6 +17,7 @@ import {
   seedExampleData,
   getContacts,
   saveContactChanges,
+  saveSemesterNotes,
   getMarkers,
   saveMarkerChanges,
   saveDrinkPresetChanges,
@@ -52,6 +53,7 @@ import {
   parseDeletedRows,
   parseMarkersForm,
 } from "@/lib/forms/lists";
+import { parseSemesterNotesForm } from "@/lib/forms/semesterNotes";
 import { parseDrinkGroupsForm, parseDrinkPresetsForm, parseNewDrinkItem } from "@/lib/forms/drinks";
 import { BRAND_COLOR_VARS, DEFAULT_TIME_ZONE } from "@/lib/config";
 import { isHexColor } from "@/lib/color";
@@ -221,6 +223,19 @@ export async function saveContactsAction(formData) {
 
   await saveContactChanges(semesterId, parsed.data, deleted.data);
   revalidatePath("/contacts");
+  return ok();
+}
+
+export async function saveSemesterNotesAction(formData) {
+  await requireSession();
+  const semesterId = String(formData.get("semesterId") ?? "");
+  if (!(await getSemester(semesterId))) return fail("That semester no longer exists. Reload the page.");
+
+  const parsed = parseSemesterNotesForm(formData);
+  if (!parsed.ok) return parsed;
+
+  await saveSemesterNotes(semesterId, parsed.data.text);
+  revalidatePath("/notes");
   return ok();
 }
 
