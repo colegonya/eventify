@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getEvents, getEquipmentItems, getCategories, getBrandingSettings } from "@/lib/data";
 import { requireSemesters } from "@/lib/setup";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
+import { resolveSemester } from "@/lib/semesters";
+import { todayInTimeZone } from "@/lib/dates";
 import {
   computeSemesterBudget,
   computeAlerts,
@@ -42,13 +44,12 @@ export default async function BudgetPage({
     );
   }
 
-  const semester =
-    semesters.find((s) => s.id === params.semester) ?? semesters[0];
-  const [events, allEquipment, categories, { words }] = await Promise.all([
+  const { words, timeZone } = await getBrandingSettings();
+  const semester = resolveSemester(semesters, params.semester, todayInTimeZone(timeZone));
+  const [events, allEquipment, categories] = await Promise.all([
     loadEvents(semester.id),
     equipmentRead,
     getCategories(),
-    getBrandingSettings(),
   ]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const equipment = equipmentItemsForSemester(allEquipment, semester.id);

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { semesterIdFromLabel, parseSemesterFields } from "@/lib/semesters";
+import {
+  landingMonth,
+  parseSemesterFields,
+  resolveSemester,
+  semesterForRange,
+  semesterIdFromLabel,
+} from "@/lib/semesters";
 
 const formData = (fields) => {
   const data = new FormData();
@@ -92,5 +98,79 @@ describe("parseSemesterFields", () => {
     expect(parseSemesterFields(formData({ ...valid, label: "  Fall 2026  " })).fields.label).toBe(
       "Fall 2026",
     );
+  });
+});
+
+describe("choosing a semester", () => {
+  // In the order they're stored: oldest first, which is what made the oldest
+  // one open by default no matter the date.
+  const fall = { id: "fall-2026", startDate: "2026-08-17", endDate: "2026-12-11" };
+  const spring = { id: "spring-2027", startDate: "2027-01-11", endDate: "2027-05-07" };
+  const semesters = [fall, spring];
+
+  describe("resolveSemester", () => {
+    it("opens the semester the URL names, whatever the date", () => {
+      expect(resolveSemester(semesters, "fall-2026", "2027-02-01")).toBe(fall);
+      expect(resolveSemester(semesters, "spring-2027", "2026-10-01")).toBe(spring);
+    });
+
+    it("opens the semester containing today, first and last day included", () => {
+      expect(resolveSemester(semesters, undefined, "2026-12-11")).toBe(fall);
+      expect(resolveSemester(semesters, undefined, "2027-01-11")).toBe(spring);
+      expect(resolveSemester(semesters, undefined, "2027-05-07")).toBe(spring);
+    });
+
+    it("opens the next semester between terms", () => {
+      expect(resolveSemester(semesters, undefined, "2026-12-12")).toBe(spring);
+    });
+
+    it("opens the soonest one when several are still ahead", () => {
+      const nextFall = { id: "fall-2027", startDate: "2027-08-16", endDate: "2027-12-10" };
+      expect(resolveSemester([nextFall, fall, spring], undefined, "2026-12-20")).toBe(spring);
+    });
+
+    it("opens the most recent semester once all of them are over", () => {
+      expect(resolveSemester([spring, fall], undefined, "2027-07-01")).toBe(spring);
+    });
+
+    it("opens the later-starting one when two contain today", () => {
+      const mayTerm = { id: "may-2027", startDate: "2027-05-01", endDate: "2027-05-30" };
+      expect(resolveSemester([spring, mayTerm], undefined, "2027-05-03")).toBe(mayTerm);
+    });
+
+    it("ignores a semester that no longer exists", () => {
+      expect(resolveSemester(semesters, "deleted", "2027-02-01")).toBe(spring);
+    });
+  });
+
+  describe("semesterForRange", () => {
+    it("moves to the semester that covers the dates when the open one doesn't", () => {
+      expect(semesterForRange(semesters, fall, "2027-01-01", "2027-01-31")).toBe(spring);
+      expect(semesterForRange(semesters, spring, "2026-12-01", "2026-12-31")).toBe(fall);
+    });
+
+    it("stays put while the open semester still covers part of the range", () => {
+      const overlapping = { id: "winter", startDate: "2026-12-01", endDate: "2027-01-05" };
+      expect(semesterForRange([overlapping, ...semesters], fall, "2026-12-01", "2026-12-31")).toBe(fall);
+    });
+
+    it("stays put when no semester covers the dates", () => {
+      expect(semesterForRange(semesters, fall, "2026-12-20", "2026-12-26")).toBe(fall);
+    });
+  });
+
+  describe("landingMonth", () => {
+    it("opens on today's month during the semester and the week before it", () => {
+      expect(landingMonth(spring, "2027-03-09")).toBe("2027-03");
+      expect(landingMonth({ ...spring, startDate: "2027-02-03" }, "2027-01-27")).toBe("2027-01");
+    });
+
+    it("opens on the first month when the semester is further off", () => {
+      expect(landingMonth(spring, "2026-12-12")).toBe("2027-01");
+    });
+
+    it("opens on the last month of a semester that's over", () => {
+      expect(landingMonth(fall, "2027-02-01")).toBe("2026-12");
+    });
   });
 });

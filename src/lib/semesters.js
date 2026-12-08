@@ -1,3 +1,4 @@
+import { addDays, formatISODate, parseISODate } from "@/lib/dates";
 import { dollars, isRealIsoDate, LIMITS } from "@/lib/validation";
 
 const requiredBudget = dollars("a budget", { required: true });
@@ -49,4 +50,50 @@ export function parseSemesterFields(formData) {
 export function parseMaxBudget(value) {
   const budget = requiredBudget.safeParse(String(value ?? ""));
   return budget.success ? budget.data : null;
+}
+
+const byStartDate = (a, b) => a.startDate.localeCompare(b.startDate);
+
+/**
+ * The semester a page shows: the one the URL names, or else the one `todayIso`
+ * falls in, the next one coming up, or the last one to finish, in that order.
+ * The fallback used to be the first in the list, which is the oldest, so every
+ * new term sent officers back to the previous one. `semesters` is never empty
+ * (see requireSemesters).
+ */
+export function resolveSemester(semesters, requestedId, todayIso) {
+  const requested = semesters.find((s) => s.id === requestedId);
+  if (requested) return requested;
+
+  const sorted = [...semesters].sort(byStartDate);
+  return (
+    sorted.findLast((s) => s.startDate <= todayIso && todayIso <= s.endDate) ??
+    sorted.find((s) => s.startDate > todayIso) ??
+    sorted.reduce((latest, s) => (s.endDate > latest.endDate ? s : latest))
+  );
+}
+
+/**
+ * The semester to show when the calendar moves to a range of dates. Stays on
+ * `current` unless the range is outside it and inside another one. Without
+ * this, paging from December into January kept the fall semester open, and an
+ * event added there was filed under fall.
+ */
+export function semesterForRange(semesters, current, startIso, endIso) {
+  const covers = (s) => s.startDate <= endIso && startIso <= s.endDate;
+  if (covers(current)) return current;
+  return [...semesters].sort(byStartDate).find(covers) ?? current;
+}
+
+/**
+ * The month (YYYY-MM) the calendar opens a semester on: today's, from a week
+ * before the semester starts until it ends. Earlier than that it's the first
+ * month, and afterwards the last, so a semester never opens on a month that
+ * belongs to a different one.
+ */
+export function landingMonth(semester, todayIso) {
+  const nearStartIso = formatISODate(addDays(parseISODate(semester.startDate), -7));
+  if (todayIso < nearStartIso) return semester.startDate.slice(0, 7);
+  if (todayIso > semester.endDate) return semester.endDate.slice(0, 7);
+  return todayIso.slice(0, 7);
 }
