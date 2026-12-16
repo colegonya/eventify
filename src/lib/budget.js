@@ -7,10 +7,19 @@ export function computeContribution(input) {
   // Revenue is entered for the whole event, same as spend, so the host only
   // nets its own share of it.
   const revenueCents = input.netsRevenue ? (input.revenueCents ?? 0) * shareFactor : 0;
-  // Door money only offsets actual spend once the event has some, otherwise a
-  // projected fundraiser drives actual spend negative before it happens.
+  // Revenue actually collected, when entered, always offsets actual spend,
+  // with or without line items. Without it, expected revenue stands in once the
+  // event has actual spend or has already happened; a future event with only a
+  // projection doesn't drive actual spend negative before it happens.
   const hasActualSpend = input.hasActualSpend ?? input.actualSpendCents > 0;
-  const actualRevenueCents = hasActualSpend ? revenueCents : 0;
+  let actualRevenueCents = 0;
+  if (input.netsRevenue) {
+    if (input.actualRevenueCents != null) {
+      actualRevenueCents = input.actualRevenueCents * shareFactor;
+    } else if (hasActualSpend || input.eventPassed) {
+      actualRevenueCents = revenueCents;
+    }
+  }
 
   const expectedCostCents = (input.expectedSpendCents ?? 0) * shareFactor;
   const actualCostCents = input.actualSpendCents * shareFactor;
@@ -23,9 +32,17 @@ export function computeContribution(input) {
   };
 }
 
+// An event has passed once its last day is before today. No date or no
+// "today" means we can't tell, so it counts as not passed.
+function hasEventPassed(event, todayISO) {
+  const lastDay = event.endDate || event.startDate;
+  return Boolean(todayISO && lastDay && lastDay < todayISO);
+}
+
 export function computeEventContribution(
   event,
   categoriesById,
+  todayISO,
 ) {
   const baseExpectedCents = event.expectedSpendCents;
   const baseActualCents = sumActualSpend(event);
@@ -38,6 +55,8 @@ export function computeEventContribution(
     hasActualSpend: event.actualSpend.length > 0,
     hostShareFraction: event.hostShareFraction,
     revenueCents: event.revenueCents,
+    actualRevenueCents: event.actualRevenueCents,
+    eventPassed: hasEventPassed(event, todayISO),
   });
 
   return {
@@ -124,6 +143,7 @@ export function computeSemesterBudget(
   events,
   categoriesById,
   equipmentItems = [],
+  todayISO,
 ) {
   const perEvent = new Map();
   const perEquipment = new Map();
@@ -135,7 +155,7 @@ export function computeSemesterBudget(
   let actualRevenueCents = 0;
 
   for (const event of events) {
-    const contribution = computeEventContribution(event, categoriesById);
+    const contribution = computeEventContribution(event, categoriesById, todayISO);
     perEvent.set(event.id, contribution);
     if (!isExcludedFromBudgetTotal(categoriesById.get(event.category))) {
       expectedSpendCents += contribution.expectedContributionCents;
