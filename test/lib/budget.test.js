@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  computeContribution,
   computeSemesterBudget,
   computeAlerts,
   needsBudgetApproval,
@@ -23,6 +24,7 @@ const event = (overrides) => ({
   actualSpend: [],
   hostShareFraction: null,
   revenueCents: null,
+  actualRevenueCents: null,
   ...overrides,
 });
 
@@ -197,5 +199,87 @@ describe("remainingUnderCap", () => {
 
   it("returns null when no cap is set, since remaining means nothing then", () => {
     expect(remainingUnderCap(300000, 0)).toBeNull();
+  });
+});
+
+describe("actual revenue", () => {
+  const TODAY = "2026-10-15";
+  const actualOf = (e, today = TODAY) =>
+    computeSemesterBudget([e], categoriesById, [], today).perEvent.get(e.id);
+  const fundraiser = (overrides) =>
+    event({ id: "f", category: "philanthropy", expectedSpendCents: 100000, startDate: "2026-10-01", ...overrides });
+
+  it("subtracts entered actual revenue with no line items", () => {
+    const c = actualOf(fundraiser({ revenueCents: 50000, actualRevenueCents: 70000 }));
+    expect(c.actualContributionCents).toBe(-70000);
+    expect(c.actualRevenueCents).toBe(70000);
+  });
+
+  it("uses actual revenue rather than expected when they differ", () => {
+    const c = actualOf(
+      fundraiser({ revenueCents: 50000, actualRevenueCents: 20000, actualSpend: [{ amountCents: 90000 }] }),
+    );
+    expect(c.actualContributionCents).toBe(70000);
+  });
+
+  it("falls back to expected revenue once the event date has passed", () => {
+    const c = actualOf(fundraiser({ revenueCents: 50000, endDate: "2026-10-01" }));
+    expect(c.actualContributionCents).toBe(-50000);
+  });
+
+  it("leaves a future event with only expected revenue unchanged", () => {
+    const c = actualOf(fundraiser({ revenueCents: 50000, startDate: "2026-11-01", endDate: "2026-11-01" }));
+    expect(c.actualContributionCents).toBe(0);
+    expect(c.actualRevenueCents).toBe(0);
+  });
+
+  it("falls back to expected revenue for a future event that has line items", () => {
+    const c = actualOf(
+      fundraiser({ revenueCents: 50000, startDate: "2026-11-01", actualSpend: [{ amountCents: 80000 }] }),
+    );
+    expect(c.actualContributionCents).toBe(30000);
+  });
+
+  it("treats an event with no date as not passed, so only line items trigger the fallback", () => {
+    expect(actualOf(fundraiser({ revenueCents: 50000, startDate: undefined })).actualContributionCents).toBe(0);
+    expect(
+      actualOf(fundraiser({ revenueCents: 50000, startDate: undefined, actualSpend: [{ amountCents: 80000 }] }))
+        .actualContributionCents,
+    ).toBe(30000);
+  });
+
+  it("applies the co-host share to actual revenue", () => {
+    const c = actualOf(
+      fundraiser({ hostShareFraction: 0.5, actualRevenueCents: 40000, actualSpend: [{ amountCents: 100000 }] }),
+    );
+    expect(c.actualContributionCents).toBe(50000 - 20000);
+  });
+
+  it("goes negative when revenue exceeds cost", () => {
+    const c = actualOf(fundraiser({ actualRevenueCents: 150000, actualSpend: [{ amountCents: 100000 }] }));
+    expect(c.actualContributionCents).toBe(-50000);
+  });
+
+  it("counts an explicit zero as collected, not as empty", () => {
+    const c = actualOf(fundraiser({ revenueCents: 50000, actualRevenueCents: 0 }));
+    expect(c.actualContributionCents).toBe(0);
+  });
+
+  it("ignores the field for non-netting and excluded categories", () => {
+    const darty = actualOf(
+      event({ id: "d", category: "darty", actualRevenueCents: 30000, actualSpend: [{ amountCents: 80000 }] }),
+    );
+    expect(darty.actualContributionCents).toBe(80000);
+
+    const rush = event({ id: "r", category: "rush", actualRevenueCents: 30000, actualSpend: [{ amountCents: 80000 }] });
+    const budget = computeSemesterBudget([rush], categoriesById, [], TODAY);
+    expect(budget.actualSpendCents).toBe(0);
+    expect(budget.actualRevenueCents).toBe(0);
+  });
+
+  it("computeContribution takes entered revenue even with no spend signal", () => {
+    expect(
+      computeContribution({ netsRevenue: true, actualSpendCents: 0, actualRevenueCents: 900 }).actualContributionCents,
+    ).toBe(-900);
   });
 });
