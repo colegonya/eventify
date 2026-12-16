@@ -18,8 +18,9 @@
 //   --cleanup          Deletes the old keys now instead of a week after the
 //                      upgrade. Take a --backup first.
 //   --rollback         Writes the new layout back to the old keys and removes
-//                      the new ones. Run it right after promoting the release
-//                      before the upgrade in Vercel.
+//                      the new ones, except semester notes, which have no old
+//                      key. Run it right after promoting the release before the
+//                      upgrade in Vercel.
 
 import { writeFileSync } from "node:fs";
 import { Redis } from "@upstash/redis";
@@ -100,7 +101,7 @@ async function main() {
     }
     case "--rollback": {
       const written = await rollbackToV1(redis);
-      console.log(`Wrote ${written.length} old keys back and removed the new ones.`);
+      console.log(`Wrote ${written.length} old keys back and removed the new ones (semester notes are kept).`);
       break;
     }
     default:
