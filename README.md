@@ -49,6 +49,7 @@ Only three of these matter, and the deploy button asks you to type in exactly on
 | `SITE_PASSCODE` | Yes | Your starting login passcode. The app won't start without it. That's intentional, not an oversight. You can change the passcode later from the Settings tab, which stores the new one in your database and stops using this. |
 | `UPSTASH_REDIS_REST_URL` | Yes | Where your data (events, budget, contacts) actually lives. Auto-filled by the Upstash step (step 2 above). |
 | `UPSTASH_REDIS_REST_TOKEN` | Yes | Access token for that same database. Also auto-filled by the Upstash step. |
+| `EVENTIFY_FEED_TOKEN` | No | Turns on `/api/feed/events?from=YYYY-MM-DD&to=YYYY-MM-DD`, a read-only JSON list of Confirmed events (no notes or budget) for another app to read. Send it as `Authorization: Bearer <token>`. Unset means the feed is off. Make the token with `openssl rand -hex 32`. |
 | `NEXT_PUBLIC_CHAPTER_NAME` | No | Starting chapter name, if you'd rather not type it in the app. Defaults to `Blank`. Editable in Settings. |
 | `NEXT_PUBLIC_BRAND_PRIMARY`, `NEXT_PUBLIC_BRAND_ACCENT`, `NEXT_PUBLIC_BRAND_ACCENT_DEEP`, `NEXT_PUBLIC_BRAND_INK` | No | Starting brand colors (hex). Leave unset for the default palette. Editable in Settings. |
 
