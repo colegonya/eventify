@@ -208,4 +208,18 @@ describe("rollbackToV1", () => {
     expect((await redis.get("semesters")).map((s) => s.id)).toEqual([spring.id, fall.id]);
     expect(await redis.exists("schemaVersion", "v2:semesters", "v2:migrated")).toBe(0);
   });
+
+  it("keeps semester notes, which the old layout has no place for, through a later upgrade", async () => {
+    await seedOldLayout();
+    const data = await freshData();
+    await data.saveSemesterNotes(fall.id, "Book the band");
+
+    await rollbackToV1(redis);
+    expect(await redis.hgetall("v2:semesterNotes")).toEqual({ [fall.id]: { text: "Book the band" } });
+
+    const upgraded = await freshData();
+    expect((await upgraded.getEvents(fall.id)).map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect(await upgraded.getSemesterNotes(fall.id)).toBe("Book the band");
+    expect(await redis.get("schemaVersion")).toBe(2);
+  });
 });

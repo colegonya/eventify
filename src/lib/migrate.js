@@ -240,8 +240,10 @@ const listFrom = (hash) => hashValues(hash).sort(bySortOrder).map(stripStorageFi
 /**
  * Writes the hashes back to the old keys, then removes the hashes and the
  * version markers, so the previous release sees every edit made since the
- * upgrade and a later upgrade starts over cleanly. Run it right after
- * rolling Vercel back to the release before this one.
+ * upgrade and a later upgrade starts over cleanly. Semester notes have no old
+ * key, so their hash stays: the previous release ignores it, and the next
+ * upgrade leaves it in place. Run it right after rolling Vercel back to the
+ * release before this one.
  */
 export async function rollbackToV1(redis) {
   const [semesters, categories, equipment, groups, items, presets] = await Promise.all([
@@ -273,6 +275,6 @@ export async function rollbackToV1(redis) {
   for (const [key, value] of Object.entries(writes)) await redis.set(key, value);
 
   const v2 = await scanKeys(redis, "v2:*");
-  await redis.del(KEYS.schemaVersion, ...v2);
+  await redis.del(KEYS.schemaVersion, ...v2.filter((key) => key !== KEYS.semesterNotes));
   return Object.keys(writes);
 }
