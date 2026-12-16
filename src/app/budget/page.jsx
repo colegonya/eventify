@@ -53,8 +53,9 @@ export default async function BudgetPage({
   ]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const equipment = equipmentItemsForSemester(allEquipment, semester.id);
-  const eventsOnlyBudget = computeSemesterBudget(events, categoriesById);
-  const budget = computeSemesterBudget(events, categoriesById, equipment);
+  const todayISO = todayInTimeZone(timeZone);
+  const eventsOnlyBudget = computeSemesterBudget(events, categoriesById, [], todayISO);
+  const budget = computeSemesterBudget(events, categoriesById, equipment, todayISO);
   const alerts = computeAlerts(semester, events, budget, categoriesById, equipment);
 
   const expectedPct = pctOfCap(budget.expectedSpendCents, semester.maxBudgetCents) ?? 0;

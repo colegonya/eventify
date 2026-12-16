@@ -36,6 +36,7 @@ describe("parseEventForm", () => {
       expectedSpendApproval: "pending",
       hostShareFraction: 0.5,
       revenueCents: null,
+      actualRevenueCents: null,
       notes: "bring cups",
     });
     expect(result.data.actualSpend).toEqual([{ id: expect.any(String), name: "DJ deposit", amountCents: 15050 }]);
@@ -73,6 +74,7 @@ describe("parseEventForm", () => {
       [{ status: "maybe" }, "Status must be Confirmed or Tentative."],
       [{ expectedSpend: "lots" }, "Expected spend must be a dollar amount."],
       [{ revenue: "-1" }, "Revenue can't be negative."],
+      [{ actualRevenue: "-1" }, "Revenue collected can't be negative."],
       [{ hostShareFraction: "150" }, "Host's share must be a percentage from 0 to 100."],
     ];
     for (const [change, message] of cases) {

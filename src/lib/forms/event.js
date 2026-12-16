@@ -33,6 +33,7 @@ const schema = z
       .trim()
       .refine((v) => v === "" || (/^\d+(\.\d+)?$/.test(v) && Number(v) <= 100), "Host's share must be a percentage from 0 to 100."),
     revenue: dollars("revenue"),
+    actualRevenue: dollars("revenue collected"),
     notes: optionalText("Notes", LIMITS.notes),
   })
   .refine((e) => !e.endDate || e.endDate >= e.startDate, {
@@ -57,6 +58,7 @@ export function parseEventForm(formData, categoryIds) {
     expectedSpend: field(formData, "expectedSpend"),
     hostShare: field(formData, "hostShareFraction"),
     revenue: field(formData, "revenue"),
+    actualRevenue: field(formData, "actualRevenue"),
     notes: String(formData.get("notes") ?? ""),
   });
   if (!base.ok) return base;
@@ -85,6 +87,7 @@ export function parseEventForm(formData, categoryIds) {
     actualSpend: lineItems.data,
     hostShareFraction: e.hostShare === "" ? null : Number(e.hostShare) / 100,
     revenueCents: e.revenue,
+    actualRevenueCents: e.actualRevenue,
     notes: e.notes,
   });
 }

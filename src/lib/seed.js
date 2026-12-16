@@ -54,6 +54,7 @@ function event(
     actualSpend: [],
     hostShareFraction: null,
     revenueCents: null,
+    actualRevenueCents: null,
     notes: "",
     ...overrides,
   };

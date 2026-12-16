@@ -85,6 +85,9 @@ export function EventForm({
   const [revenueInput, setRevenueInput] = useState(
     centsToDollarsInput(event?.revenueCents ?? null),
   );
+  const [actualRevenueInput, setActualRevenueInput] = useState(
+    centsToDollarsInput(event?.actualRevenueCents ?? null),
+  );
   const [showAdditionalDetails, setShowAdditionalDetails] = useState(
     Boolean(event?.hostShareFraction != null || event?.revenueCents != null),
   );
@@ -132,6 +135,7 @@ export function EventForm({
           { label: "Expected spend", value: expectedSpendInput },
           { label: "Host share", value: hostShareInput, max: 100 },
           { label: "Revenue", value: revenueInput },
+          { label: "Revenue collected", value: actualRevenueInput },
         ];
         for (const field of numericFields) {
           const raw = field.value.trim();
@@ -459,6 +463,19 @@ export function EventForm({
         <span className="border-t border-paper-line pt-3 text-sm font-bold uppercase tracking-wide text-brand-ink">
           Actual
         </span>
+
+        <label className={label}>
+          Revenue collected ($) <span className={sublabel}>(whole event; leave blank to use expected revenue once the event has passed)</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            name="actualRevenue"
+            value={actualRevenueInput}
+            onChange={(e) => setActualRevenueInput(e.target.value)}
+            className={input}
+          />
+        </label>
 
         <div className="flex flex-col gap-2">
           <span className="text-sm text-brand-ink">Actual spend line items</span>
