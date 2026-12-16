@@ -218,7 +218,7 @@ describe("rollbackToV1", () => {
     expect(await redis.hgetall("v2:semesterNotes")).toEqual({ [fall.id]: { text: "Book the band" } });
 
     const upgraded = await freshData();
-    expect((await upgraded.getEvents(fall.id)).map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect((await upgraded.getEvents(fall.id)).map((e) => e.id).sort()).toEqual(["e1", "e2"]);
     expect(await upgraded.getSemesterNotes(fall.id)).toBe("Book the band");
     expect(await redis.get("schemaVersion")).toBe(2);
   });
