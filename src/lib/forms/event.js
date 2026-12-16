@@ -53,7 +53,7 @@ export function parseEventForm(formData, categoryIds) {
     endDate: field(formData, "endDate"),
     startTime: field(formData, "startTime"),
     endTime: field(formData, "endTime"),
-    status: field(formData, "status") || "confirmed",
+    status: field(formData, "status") || "tentative",
     expectedSpend: field(formData, "expectedSpend"),
     hostShare: field(formData, "hostShareFraction"),
     revenue: field(formData, "revenue"),

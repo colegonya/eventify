@@ -317,7 +317,7 @@ export function EventForm({
           Status
           <select
             name="status"
-            defaultValue={event?.status ?? "confirmed"}
+            defaultValue={event?.status ?? "tentative"}
             className={`w-40 ${input}`}
           >
             <option value="confirmed">Confirmed</option>
