@@ -41,6 +41,18 @@ describe("parseEventForm", () => {
     expect(result.data.actualSpend).toEqual([{ id: expect.any(String), name: "DJ deposit", amountCents: 15050 }]);
   });
 
+  it("saves a new event as tentative when no status is sent", () => {
+    const { status, ...noStatus } = valid;
+    const result = parseEventForm(form(noStatus), categories);
+    expect(result.ok).toBe(true);
+    expect(result.data.status).toBe("tentative");
+  });
+
+  it("keeps an explicit status", () => {
+    expect(parseEventForm(form({ ...valid, status: "confirmed" }), categories).data.status).toBe("confirmed");
+    expect(parseEventForm(form({ ...valid, status: "tentative" }), categories).data.status).toBe("tentative");
+  });
+
   it("refuses an end date before the start date, naming the field", () => {
     const result = parseEventForm(form({ ...valid, endDate: "2026-09-01" }), categories);
     expect(result).toMatchObject({ ok: false, error: "The end date can't be before the start date." });
