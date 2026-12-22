@@ -61,8 +61,12 @@ test("a new event starts in the Name box and Ctrl+Enter saves it", async ({ page
   await page.keyboard.press("Control+Enter");
   await expect(dialog).toBeHidden();
 
-  // Closing hands focus back to the page rather than to the dialog's own box.
-  await page.getByRole("button", { name }).click();
+  // Closing hands focus back to the button that opened it, not to a box inside
+  // the dialog that no longer exists. Escape only works once the dialog is up.
+  const add = page.getByRole("button", { name: "Add event", exact: true });
+  await add.click();
+  await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name })).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
 });
