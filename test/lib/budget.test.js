@@ -283,3 +283,15 @@ describe("actual revenue", () => {
     ).toBe(-900);
   });
 });
+
+describe("varianceCents", async () => {
+  const { varianceCents } = await import("@/lib/budget");
+  it("is positive under plan and negative over", () => {
+    expect(varianceCents(10000, 8000)).toBe(2000);
+    expect(varianceCents(10000, 12500)).toBe(-2500);
+  });
+  it("is null until both sides exist", () => {
+    expect(varianceCents(null, 5000)).toBeNull();
+    expect(varianceCents(10000, 0)).toBeNull();
+  });
+});

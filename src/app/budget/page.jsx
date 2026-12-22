@@ -13,6 +13,8 @@ import {
   alertMessage,
   isExpectedSpendPending,
   capSharePct,
+  varianceCents,
+  isExcludedFromBudgetTotal,
 } from "@/lib/budget";
 import { equipmentItemsForSemester } from "@/lib/equipment";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
@@ -62,6 +64,17 @@ export default async function BudgetPage({
   const actualPct = pctOfCap(budget.actualSpendCents, semester.maxBudgetCents) ?? 0;
   const expectedRemainingCents = remainingUnderCap(budget.expectedSpendCents, semester.maxBudgetCents);
   const actualRemainingCents = remainingUnderCap(budget.actualSpendCents, semester.maxBudgetCents);
+
+  const eventSort = parseSort(params.eventSort, EVENT_SORT_KEYS);
+  const equipmentSort = parseSort(params.equipmentSort, EQUIPMENT_SORT_KEYS);
+  const sortHref = (name, sort, key) => {
+    const next = new URLSearchParams();
+    next.set("semester", semester.id);
+    const other = name === "eventSort" ? ["equipmentSort", params.equipmentSort] : ["eventSort", params.eventSort];
+    if (other[1]) next.set(other[0], other[1]);
+    next.set(name, nextSortValue(sort, key));
+    return `/budget?${next.toString()}`;
+  };
 
   const sortedEvents = events
     .filter(
@@ -122,8 +135,11 @@ export default async function BudgetPage({
       semester.maxBudgetCents,
       categoriesById.get(event.category),
     );
+    const share = sharedLine(event, contribution);
     return {
       event,
+      share,
+      excluded: isExcludedFromBudgetTotal(categoriesById.get(event.category)),
       categoryLabel: categoriesById.get(event.category)?.label ?? "Uncategorized",
       href: `/calendar?semester=${semester.id}&month=${event.startDate.slice(0, 7)}&event=${event.id}`,
       expectedDisplay:
@@ -134,11 +150,29 @@ export default async function BudgetPage({
         contribution && contribution.baseActualCents > 0
           ? centsToDisplay(contribution.baseActualCents)
           : "—",
+      varianceCents: varianceCents(share.expectedCents, share.actualCents),
     };
   });
+  rows.sort(compareRows(eventSort, (a, b) => a.event.startDate.localeCompare(b.event.startDate), (row) => ({
+    name: row.event.name,
+    category: row.categoryLabel,
+    expected: row.event.expectedSpendCents,
+    actual: budget.perEvent.get(row.event.id)?.baseActualCents || null,
+    difference: row.varianceCents,
+  })));
+  // Totals follow the top cards: our share only, and nothing from categories
+  // the budget leaves out.
+  const eventTotals = columnTotals(rows.filter((row) => !row.excluded).map((row) => row.share));
+  const eventTotalNote = [
+    rows.some((row) => row.share.isShared) && "our share",
+    rows.some((row) => row.excluded && (row.share.expectedCents || row.share.actualCents)) &&
+      "counted categories only",
+    budget.expectedRevenueCents + budget.actualRevenueCents > 0 && "before revenue",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const equipmentRows = [...equipment]
-    .sort((a, b) => a.priority - b.priority)
     .map((item) => {
       const contribution = budget.perEquipment.get(item.id);
       // No category argument: equipment belongs to no category, so only the
@@ -157,8 +191,21 @@ export default async function BudgetPage({
           contribution && contribution.baseActualCents > 0
             ? centsToDisplay(contribution.baseActualCents)
             : "—",
+        varianceCents: varianceCents(item.expectedCostCents, contribution?.baseActualCents ?? 0),
       };
     });
+  equipmentRows.sort(compareRows(equipmentSort, (a, b) => a.item.priority - b.item.priority, (row) => ({
+    name: row.item.name,
+    expected: row.item.expectedCostCents,
+    actual: budget.perEquipment.get(row.item.id)?.baseActualCents || null,
+    difference: row.varianceCents,
+  })));
+  const equipmentTotals = columnTotals(
+    equipment.map((item) => ({
+      expectedCents: item.expectedCostCents,
+      actualCents: budget.perEquipment.get(item.id)?.baseActualCents ?? 0,
+    })),
+  );
 
   // Everything else counting against the cap this semester, excluding
   // equipment entirely — the equipment editor adds back every other item's
@@ -338,10 +385,11 @@ export default async function BudgetPage({
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-brand-ink/[0.04] text-left text-brand-ink/75">
-                <th className="p-3 text-xs font-semibold tracking-wide uppercase">Event</th>
-                <th className="p-3 text-xs font-semibold tracking-wide uppercase">Category</th>
-                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
-                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
+                <SortHeader label="Event" sortKey="name" sort={eventSort} href={sortHref("eventSort", eventSort, "name")} right={false} />
+                <SortHeader label="Category" sortKey="category" sort={eventSort} href={sortHref("eventSort", eventSort, "category")} right={false} />
+                <SortHeader label="Expected" sortKey="expected" sort={eventSort} href={sortHref("eventSort", eventSort, "expected")} right={true} />
+                <SortHeader label="Actual" sortKey="actual" sort={eventSort} href={sortHref("eventSort", eventSort, "actual")} right={true} />
+                <SortHeader label="Difference" sortKey="difference" sort={eventSort} href={sortHref("eventSort", eventSort, "difference")} right={true} />
               </tr>
             </thead>
             <tbody>
@@ -355,7 +403,10 @@ export default async function BudgetPage({
                       {row.event.name}
                     </Link>
                   </td>
-                  <td className="p-3 text-brand-ink/75">{row.categoryLabel}</td>
+                  <td className="p-3 text-brand-ink/75">
+                    {row.categoryLabel}
+                    {row.excluded && <div className="text-[11px] text-brand-ink/50">not in budget total</div>}
+                  </td>
                   <td className="tabular-figures p-3 text-right text-brand-ink/75">
                     {row.expectedDisplay}
                     {row.capPct !== null && (
@@ -371,14 +422,21 @@ export default async function BudgetPage({
                         pending approval
                       </span>
                     )}
+                    <ShareNote share={row.share} cents={row.share.expectedCents} />
                   </td>
-                  <td className="tabular-figures p-3 text-right text-brand-ink/75">{row.actualDisplay}</td>
+                  <td className="tabular-figures p-3 text-right text-brand-ink/75">
+                    {row.actualDisplay}
+                    <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                  </td>
+                  <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                 </tr>
               ))}
             </tbody>
+            <TotalsFooter totals={eventTotals} leadingCells={2} note={eventTotalNote} />
           </table>
         </div>
 
+        <MobileSortLinks keys={EVENT_SORT_KEYS} sort={eventSort} hrefFor={(key) => sortHref("eventSort", eventSort, key)} />
         <div className="flex flex-col divide-y divide-paper-line overflow-hidden rounded-md border border-paper-line shadow-[var(--shadow-resting)] md:hidden">
           {rows.map((row) => (
             <div key={row.event.id} className="bg-background p-3 transition-colors active:bg-surface-2">
@@ -392,8 +450,20 @@ export default async function BudgetPage({
                 <span className="shrink-0 pt-0.5 text-xs text-brand-ink/75">{row.categoryLabel}</span>
               </div>
               <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-ink/75">
-                <span>Expected: {row.expectedDisplay}</span>
-                <span>Actual: {row.actualDisplay}</span>
+                <span>
+                  Expected: {row.expectedDisplay}
+                  <ShareNote share={row.share} cents={row.share.expectedCents} />
+                </span>
+                <span>
+                  Actual: {row.actualDisplay}
+                  <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                </span>
+                {row.excluded && <span className="text-brand-ink/50">not in budget total</span>}
+                {row.varianceCents !== null && (
+                  <span>
+                    <VarianceText cents={row.varianceCents} />
+                  </span>
+                )}
               </div>
               {(row.capPct !== null || row.pending) && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -414,6 +484,7 @@ export default async function BudgetPage({
               )}
             </div>
           ))}
+          <MobileTotals totals={eventTotals} note={eventTotalNote} />
         </div>
       </div>
 
@@ -434,9 +505,10 @@ export default async function BudgetPage({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-brand-ink/[0.04] text-left text-brand-ink/75">
-                    <th className="p-3 text-xs font-semibold tracking-wide uppercase">Item</th>
-                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
-                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
+                    <SortHeader label="Item" sortKey="name" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "name")} right={false} />
+                    <SortHeader label="Expected" sortKey="expected" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "expected")} right={true} />
+                    <SortHeader label="Actual" sortKey="actual" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "actual")} right={true} />
+                    <SortHeader label="Difference" sortKey="difference" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "difference")} right={true} />
                   </tr>
                 </thead>
                 <tbody>
@@ -480,12 +552,15 @@ export default async function BudgetPage({
                         )}
                       </td>
                       <td className="tabular-figures p-3 text-right text-brand-ink/75">{row.actualDisplay}</td>
+                      <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                     </tr>
                   ))}
                 </tbody>
+                <TotalsFooter totals={equipmentTotals} leadingCells={1} />
               </table>
             </div>
 
+            <MobileSortLinks keys={EQUIPMENT_SORT_KEYS} sort={equipmentSort} hrefFor={(key) => sortHref("equipmentSort", equipmentSort, key)} />
             <div className="flex flex-col divide-y divide-paper-line overflow-hidden rounded-md border border-paper-line shadow-[var(--shadow-resting)] md:hidden">
               {equipmentRows.map((row) => (
                 <div key={row.item.id} className="bg-background p-3 transition-colors active:bg-surface-2">
@@ -510,6 +585,11 @@ export default async function BudgetPage({
                   <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-ink/70">
                     <span>Expected: {row.expectedDisplay}</span>
                     <span>Actual: {row.actualDisplay}</span>
+                    {row.varianceCents !== null && (
+                      <span>
+                        <VarianceText cents={row.varianceCents} />
+                      </span>
+                    )}
                   </div>
                   {(row.capPct !== null || row.pending) && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -530,6 +610,7 @@ export default async function BudgetPage({
                   )}
                 </div>
               ))}
+              <MobileTotals totals={equipmentTotals} />
             </div>
           </>
         )}
@@ -577,4 +658,157 @@ function LeftToSpendCard({ label, remainingCents, spentPct }) {
       </div>
     </div>
   );
+}
+
+// Sums only lines that carry a figure. The difference compares just the lines
+// with both an expected and a paid amount, so a line still waiting on its
+// bill doesn't read as a saving.
+function columnTotals(lines) {
+  let expectedCents = 0;
+  let actualCents = 0;
+  let comparedCents = 0;
+  let compared = false;
+  for (const line of lines) {
+    expectedCents += line.expectedCents ?? 0;
+    actualCents += line.actualCents;
+    const diff = varianceCents(line.expectedCents, line.actualCents);
+    if (diff !== null) {
+      comparedCents += diff;
+      compared = true;
+    }
+  }
+  return { expectedCents, actualCents, varianceCents: compared ? comparedCents : null };
+}
+
+function VarianceText({ cents }) {
+  if (cents === null) return <span className="text-brand-ink/50">—</span>;
+  if (cents === 0) return <span className="text-brand-ink/75">On plan</span>;
+  const over = cents < 0;
+  return (
+    <span className={over ? "font-semibold text-red-600" : "text-green-700"}>
+      {centsToDisplay(Math.abs(cents))} {over ? "over" : "under"}
+    </span>
+  );
+}
+
+function TotalsFooter({ totals, leadingCells, note }) {
+  return (
+    <tfoot>
+      <tr className="border-t border-paper-line bg-brand-ink/[0.04] font-semibold text-brand-ink">
+        <td className="p-3" colSpan={leadingCells}>
+          Total
+          {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
+        </td>
+        <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.expectedCents)}</td>
+        <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.actualCents)}</td>
+        <td className="tabular-figures p-3 text-right"><VarianceText cents={totals.varianceCents} /></td>
+      </tr>
+    </tfoot>
+  );
+}
+
+const EVENT_SORT_KEYS = ["name", "category", "expected", "actual", "difference"];
+const EQUIPMENT_SORT_KEYS = ["name", "expected", "actual", "difference"];
+
+// "expected-desc" in the URL becomes { key, dir }. Anything unrecognised
+// falls back to the table's natural order (date for events, priority for
+// equipment).
+function parseSort(value, allowedKeys) {
+  if (typeof value !== "string") return null;
+  const [key, dir] = value.split("-");
+  if (!allowedKeys.includes(key) || (dir !== "asc" && dir !== "desc")) return null;
+  return { key, dir };
+}
+
+// First click sorts ascending, the next flips it, and a third returns to the
+// natural order by switching columns.
+function nextSortValue(sort, key) {
+  return `${key}-${sort?.key === key && sort.dir === "asc" ? "desc" : "asc"}`;
+}
+
+// Lines with no figure always sink to the bottom, whichever direction.
+function compareRows(sort, naturalOrder, valuesOf) {
+  if (!sort) return naturalOrder;
+  return (a, b) => {
+    const x = valuesOf(a)[sort.key];
+    const y = valuesOf(b)[sort.key];
+    if (x === null || x === undefined) return y === null || y === undefined ? naturalOrder(a, b) : 1;
+    if (y === null || y === undefined) return -1;
+    const result = typeof x === "string" ? x.localeCompare(y) : x - y;
+    if (result === 0) return naturalOrder(a, b);
+    return sort.dir === "asc" ? result : -result;
+  };
+}
+
+function SortHeader({ label, sortKey, sort, href, right }) {
+  const active = sort?.key === sortKey;
+  return (
+    <th
+      className={`p-3 text-xs font-semibold tracking-wide uppercase ${right ? "text-right" : ""}`}
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <Link href={href} scroll={false} className="transition-colors hover:text-brand-primary">
+        {label}
+        <span aria-hidden className="ml-1">{active ? (sort.dir === "asc" ? "↑" : "↓") : ""}</span>
+      </Link>
+    </th>
+  );
+}
+
+// Phones show cards instead of tables, so sorting and totals need their own
+// controls there.
+function MobileSortLinks({ keys, sort, hrefFor }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-brand-ink/75 md:hidden">
+      <span>Sort:</span>
+      {keys.map((key) => {
+        const active = sort?.key === key;
+        return (
+          <Link
+            key={key}
+            href={hrefFor(key)}
+            scroll={false}
+            className={`py-1 capitalize ${active ? "font-semibold text-brand-primary" : ""}`}
+          >
+            {key}
+            {active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function MobileTotals({ totals, note }) {
+  return (
+    <div className="bg-brand-ink/[0.04] p-3 text-brand-ink">
+      <div className="font-semibold">
+        Total
+        {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
+      </div>
+      <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span>Expected: {centsToDisplay(totals.expectedCents)}</span>
+        <span>Actual: {centsToDisplay(totals.actualCents)}</span>
+        <span>
+          <VarianceText cents={totals.varianceCents} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// A co-hosted event's row shows the full bill, but only our share counts
+// against the cap.
+function sharedLine(event, contribution) {
+  const factor = event.hostShareFraction ?? 1;
+  return {
+    isShared: factor !== 1,
+    expectedCents: event.expectedSpendCents === null ? null : event.expectedSpendCents * factor,
+    actualCents: (contribution?.baseActualCents ?? 0) * factor,
+  };
+}
+
+function ShareNote({ share, cents }) {
+  if (!share.isShared || cents === null) return null;
+  return <div className="text-[11px] text-brand-ink/60">our share {centsToDisplay(cents)}</div>;
 }
