@@ -64,6 +64,17 @@ export default async function BudgetPage({
   const expectedRemainingCents = remainingUnderCap(budget.expectedSpendCents, semester.maxBudgetCents);
   const actualRemainingCents = remainingUnderCap(budget.actualSpendCents, semester.maxBudgetCents);
 
+  const eventSort = parseSort(params.eventSort, EVENT_SORT_KEYS);
+  const equipmentSort = parseSort(params.equipmentSort, EQUIPMENT_SORT_KEYS);
+  const sortHref = (name, sort, key) => {
+    const next = new URLSearchParams();
+    next.set("semester", semester.id);
+    const other = name === "eventSort" ? ["equipmentSort", params.equipmentSort] : ["eventSort", params.eventSort];
+    if (other[1]) next.set(other[0], other[1]);
+    next.set(name, nextSortValue(sort, key));
+    return `/budget?${next.toString()}`;
+  };
+
   const sortedEvents = events
     .filter(
       (e) =>
@@ -138,6 +149,13 @@ export default async function BudgetPage({
       varianceCents: varianceCents(event.expectedSpendCents, contribution?.baseActualCents ?? 0),
     };
   });
+  rows.sort(compareRows(eventSort, (a, b) => a.event.startDate.localeCompare(b.event.startDate), (row) => ({
+    name: row.event.name,
+    category: row.categoryLabel,
+    expected: row.event.expectedSpendCents,
+    actual: budget.perEvent.get(row.event.id)?.baseActualCents || null,
+    difference: row.varianceCents,
+  })));
   const eventTotals = columnTotals(
     sortedEvents.map((event) => ({
       expectedCents: event.expectedSpendCents,
@@ -146,7 +164,6 @@ export default async function BudgetPage({
   );
 
   const equipmentRows = [...equipment]
-    .sort((a, b) => a.priority - b.priority)
     .map((item) => {
       const contribution = budget.perEquipment.get(item.id);
       // No category argument: equipment belongs to no category, so only the
@@ -168,6 +185,12 @@ export default async function BudgetPage({
         varianceCents: varianceCents(item.expectedCostCents, contribution?.baseActualCents ?? 0),
       };
     });
+  equipmentRows.sort(compareRows(equipmentSort, (a, b) => a.item.priority - b.item.priority, (row) => ({
+    name: row.item.name,
+    expected: row.item.expectedCostCents,
+    actual: budget.perEquipment.get(row.item.id)?.baseActualCents || null,
+    difference: row.varianceCents,
+  })));
   const equipmentTotals = columnTotals(
     equipment.map((item) => ({
       expectedCents: item.expectedCostCents,
@@ -353,11 +376,11 @@ export default async function BudgetPage({
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-brand-ink/[0.04] text-left text-brand-ink/75">
-                <th className="p-3 text-xs font-semibold tracking-wide uppercase">Event</th>
-                <th className="p-3 text-xs font-semibold tracking-wide uppercase">Category</th>
-                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
-                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
-                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Difference</th>
+                <SortHeader label="Event" sortKey="name" sort={eventSort} href={sortHref("eventSort", eventSort, "name")} right={false} />
+                <SortHeader label="Category" sortKey="category" sort={eventSort} href={sortHref("eventSort", eventSort, "category")} right={false} />
+                <SortHeader label="Expected" sortKey="expected" sort={eventSort} href={sortHref("eventSort", eventSort, "expected")} right={true} />
+                <SortHeader label="Actual" sortKey="actual" sort={eventSort} href={sortHref("eventSort", eventSort, "actual")} right={true} />
+                <SortHeader label="Difference" sortKey="difference" sort={eventSort} href={sortHref("eventSort", eventSort, "difference")} right={true} />
               </tr>
             </thead>
             <tbody>
@@ -397,6 +420,7 @@ export default async function BudgetPage({
           </table>
         </div>
 
+        <MobileSortLinks keys={EVENT_SORT_KEYS} sort={eventSort} hrefFor={(key) => sortHref("eventSort", eventSort, key)} />
         <div className="flex flex-col divide-y divide-paper-line overflow-hidden rounded-md border border-paper-line shadow-[var(--shadow-resting)] md:hidden">
           {rows.map((row) => (
             <div key={row.event.id} className="bg-background p-3 transition-colors active:bg-surface-2">
@@ -437,6 +461,7 @@ export default async function BudgetPage({
               )}
             </div>
           ))}
+          <MobileTotals totals={eventTotals} />
         </div>
       </div>
 
@@ -457,10 +482,10 @@ export default async function BudgetPage({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-brand-ink/[0.04] text-left text-brand-ink/75">
-                    <th className="p-3 text-xs font-semibold tracking-wide uppercase">Item</th>
-                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
-                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
-                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Difference</th>
+                    <SortHeader label="Item" sortKey="name" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "name")} right={false} />
+                    <SortHeader label="Expected" sortKey="expected" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "expected")} right={true} />
+                    <SortHeader label="Actual" sortKey="actual" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "actual")} right={true} />
+                    <SortHeader label="Difference" sortKey="difference" sort={equipmentSort} href={sortHref("equipmentSort", equipmentSort, "difference")} right={true} />
                   </tr>
                 </thead>
                 <tbody>
@@ -512,6 +537,7 @@ export default async function BudgetPage({
               </table>
             </div>
 
+            <MobileSortLinks keys={EQUIPMENT_SORT_KEYS} sort={equipmentSort} hrefFor={(key) => sortHref("equipmentSort", equipmentSort, key)} />
             <div className="flex flex-col divide-y divide-paper-line overflow-hidden rounded-md border border-paper-line shadow-[var(--shadow-resting)] md:hidden">
               {equipmentRows.map((row) => (
                 <div key={row.item.id} className="bg-background p-3 transition-colors active:bg-surface-2">
@@ -561,6 +587,7 @@ export default async function BudgetPage({
                   )}
                 </div>
               ))}
+              <MobileTotals totals={equipmentTotals} />
             </div>
           </>
         )}
@@ -651,5 +678,92 @@ function TotalsFooter({ totals, leadingCells }) {
         <td className="tabular-figures p-3 text-right"><VarianceText cents={totals.varianceCents} /></td>
       </tr>
     </tfoot>
+  );
+}
+
+const EVENT_SORT_KEYS = ["name", "category", "expected", "actual", "difference"];
+const EQUIPMENT_SORT_KEYS = ["name", "expected", "actual", "difference"];
+
+// "expected-desc" in the URL becomes { key, dir }. Anything unrecognised
+// falls back to the table's natural order (date for events, priority for
+// equipment).
+function parseSort(value, allowedKeys) {
+  if (typeof value !== "string") return null;
+  const [key, dir] = value.split("-");
+  if (!allowedKeys.includes(key) || (dir !== "asc" && dir !== "desc")) return null;
+  return { key, dir };
+}
+
+// First click sorts ascending, the next flips it, and a third returns to the
+// natural order by switching columns.
+function nextSortValue(sort, key) {
+  return `${key}-${sort?.key === key && sort.dir === "asc" ? "desc" : "asc"}`;
+}
+
+// Lines with no figure always sink to the bottom, whichever direction.
+function compareRows(sort, naturalOrder, valuesOf) {
+  if (!sort) return naturalOrder;
+  return (a, b) => {
+    const x = valuesOf(a)[sort.key];
+    const y = valuesOf(b)[sort.key];
+    if (x === null || x === undefined) return y === null || y === undefined ? naturalOrder(a, b) : 1;
+    if (y === null || y === undefined) return -1;
+    const result = typeof x === "string" ? x.localeCompare(y) : x - y;
+    if (result === 0) return naturalOrder(a, b);
+    return sort.dir === "asc" ? result : -result;
+  };
+}
+
+function SortHeader({ label, sortKey, sort, href, right }) {
+  const active = sort?.key === sortKey;
+  return (
+    <th
+      className={`p-3 text-xs font-semibold tracking-wide uppercase ${right ? "text-right" : ""}`}
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <Link href={href} scroll={false} className="transition-colors hover:text-brand-primary">
+        {label}
+        <span aria-hidden className="ml-1">{active ? (sort.dir === "asc" ? "↑" : "↓") : ""}</span>
+      </Link>
+    </th>
+  );
+}
+
+// Phones show cards instead of tables, so sorting and totals need their own
+// controls there.
+function MobileSortLinks({ keys, sort, hrefFor }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-brand-ink/75 md:hidden">
+      <span>Sort:</span>
+      {keys.map((key) => {
+        const active = sort?.key === key;
+        return (
+          <Link
+            key={key}
+            href={hrefFor(key)}
+            scroll={false}
+            className={`py-1 capitalize ${active ? "font-semibold text-brand-primary" : ""}`}
+          >
+            {key}
+            {active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function MobileTotals({ totals }) {
+  return (
+    <div className="bg-brand-ink/[0.04] p-3 text-brand-ink">
+      <div className="font-semibold">Total</div>
+      <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span>Expected: {centsToDisplay(totals.expectedCents)}</span>
+        <span>Actual: {centsToDisplay(totals.actualCents)}</span>
+        <span>
+          <VarianceText cents={totals.varianceCents} />
+        </span>
+      </div>
+    </div>
   );
 }
