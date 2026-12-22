@@ -14,6 +14,7 @@ import {
   isExpectedSpendPending,
   capSharePct,
   varianceCents,
+  isExcludedFromBudgetTotal,
 } from "@/lib/budget";
 import { equipmentItemsForSemester } from "@/lib/equipment";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
@@ -134,8 +135,11 @@ export default async function BudgetPage({
       semester.maxBudgetCents,
       categoriesById.get(event.category),
     );
+    const share = sharedLine(event, contribution);
     return {
       event,
+      share,
+      excluded: isExcludedFromBudgetTotal(categoriesById.get(event.category)),
       categoryLabel: categoriesById.get(event.category)?.label ?? "Uncategorized",
       href: `/calendar?semester=${semester.id}&month=${event.startDate.slice(0, 7)}&event=${event.id}`,
       expectedDisplay:
@@ -146,7 +150,7 @@ export default async function BudgetPage({
         contribution && contribution.baseActualCents > 0
           ? centsToDisplay(contribution.baseActualCents)
           : "—",
-      varianceCents: varianceCents(event.expectedSpendCents, contribution?.baseActualCents ?? 0),
+      varianceCents: varianceCents(share.expectedCents, share.actualCents),
     };
   });
   rows.sort(compareRows(eventSort, (a, b) => a.event.startDate.localeCompare(b.event.startDate), (row) => ({
@@ -156,12 +160,17 @@ export default async function BudgetPage({
     actual: budget.perEvent.get(row.event.id)?.baseActualCents || null,
     difference: row.varianceCents,
   })));
-  const eventTotals = columnTotals(
-    sortedEvents.map((event) => ({
-      expectedCents: event.expectedSpendCents,
-      actualCents: budget.perEvent.get(event.id)?.baseActualCents ?? 0,
-    })),
-  );
+  // Totals follow the top cards: our share only, and nothing from categories
+  // the budget leaves out.
+  const eventTotals = columnTotals(rows.filter((row) => !row.excluded).map((row) => row.share));
+  const eventTotalNote = [
+    rows.some((row) => row.share.isShared) && "our share",
+    rows.some((row) => row.excluded && (row.share.expectedCents || row.share.actualCents)) &&
+      "counted categories only",
+    budget.expectedRevenueCents + budget.actualRevenueCents > 0 && "before revenue",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const equipmentRows = [...equipment]
     .map((item) => {
@@ -394,7 +403,10 @@ export default async function BudgetPage({
                       {row.event.name}
                     </Link>
                   </td>
-                  <td className="p-3 text-brand-ink/75">{row.categoryLabel}</td>
+                  <td className="p-3 text-brand-ink/75">
+                    {row.categoryLabel}
+                    {row.excluded && <div className="text-[11px] text-brand-ink/50">not in budget total</div>}
+                  </td>
                   <td className="tabular-figures p-3 text-right text-brand-ink/75">
                     {row.expectedDisplay}
                     {row.capPct !== null && (
@@ -410,13 +422,17 @@ export default async function BudgetPage({
                         pending approval
                       </span>
                     )}
+                    <ShareNote share={row.share} cents={row.share.expectedCents} />
                   </td>
-                  <td className="tabular-figures p-3 text-right text-brand-ink/75">{row.actualDisplay}</td>
+                  <td className="tabular-figures p-3 text-right text-brand-ink/75">
+                    {row.actualDisplay}
+                    <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                  </td>
                   <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                 </tr>
               ))}
             </tbody>
-            <TotalsFooter totals={eventTotals} leadingCells={2} />
+            <TotalsFooter totals={eventTotals} leadingCells={2} note={eventTotalNote} />
           </table>
         </div>
 
@@ -434,8 +450,15 @@ export default async function BudgetPage({
                 <span className="shrink-0 pt-0.5 text-xs text-brand-ink/75">{row.categoryLabel}</span>
               </div>
               <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-ink/75">
-                <span>Expected: {row.expectedDisplay}</span>
-                <span>Actual: {row.actualDisplay}</span>
+                <span>
+                  Expected: {row.expectedDisplay}
+                  <ShareNote share={row.share} cents={row.share.expectedCents} />
+                </span>
+                <span>
+                  Actual: {row.actualDisplay}
+                  <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                </span>
+                {row.excluded && <span className="text-brand-ink/50">not in budget total</span>}
                 {row.varianceCents !== null && (
                   <span>
                     <VarianceText cents={row.varianceCents} />
@@ -461,7 +484,7 @@ export default async function BudgetPage({
               )}
             </div>
           ))}
-          <MobileTotals totals={eventTotals} />
+          <MobileTotals totals={eventTotals} note={eventTotalNote} />
         </div>
       </div>
 
@@ -668,11 +691,14 @@ function VarianceText({ cents }) {
   );
 }
 
-function TotalsFooter({ totals, leadingCells }) {
+function TotalsFooter({ totals, leadingCells, note }) {
   return (
     <tfoot>
       <tr className="border-t border-paper-line bg-brand-ink/[0.04] font-semibold text-brand-ink">
-        <td className="p-3" colSpan={leadingCells}>Total</td>
+        <td className="p-3" colSpan={leadingCells}>
+          Total
+          {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
+        </td>
         <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.expectedCents)}</td>
         <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.actualCents)}</td>
         <td className="tabular-figures p-3 text-right"><VarianceText cents={totals.varianceCents} /></td>
@@ -753,10 +779,13 @@ function MobileSortLinks({ keys, sort, hrefFor }) {
   );
 }
 
-function MobileTotals({ totals }) {
+function MobileTotals({ totals, note }) {
   return (
     <div className="bg-brand-ink/[0.04] p-3 text-brand-ink">
-      <div className="font-semibold">Total</div>
+      <div className="font-semibold">
+        Total
+        {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
+      </div>
       <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span>Expected: {centsToDisplay(totals.expectedCents)}</span>
         <span>Actual: {centsToDisplay(totals.actualCents)}</span>
@@ -766,4 +795,20 @@ function MobileTotals({ totals }) {
       </div>
     </div>
   );
+}
+
+// A co-hosted event's row shows the full bill, but only our share counts
+// against the cap.
+function sharedLine(event, contribution) {
+  const factor = event.hostShareFraction ?? 1;
+  return {
+    isShared: factor !== 1,
+    expectedCents: event.expectedSpendCents === null ? null : event.expectedSpendCents * factor,
+    actualCents: (contribution?.baseActualCents ?? 0) * factor,
+  };
+}
+
+function ShareNote({ share, cents }) {
+  if (!share.isShared || cents === null) return null;
+  return <div className="text-[11px] text-brand-ink/60">our share {centsToDisplay(cents)}</div>;
 }
