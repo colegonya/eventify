@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useOptimistic, useRef, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddEventButton } from "@/components/AddEventButton";
 import { EditorProvider } from "@/components/EditorProvider";
@@ -16,7 +16,7 @@ import { SwipePager } from "@/components/calendar/SwipePager";
 import { TimeGridView } from "@/components/calendar/TimeGridView";
 import { centsToDisplay } from "@/lib/budget";
 import { calendarLinks } from "@/lib/calendarNav";
-import { readCalendarParams } from "@/lib/calendarUrl";
+import { isSamePlace, readCalendarParams } from "@/lib/calendarUrl";
 import {
   addDays,
   dayLabel,
@@ -74,13 +74,26 @@ const REFRESH_DELAY_MS = 400;
  * holds every event in the semester, so another month, week or day of it is
  * drawn at once, and the server is asked for newer data behind it. Only another
  * semester has to load, and `target` says where to until it has.
+ *
+ * `params` is where to look for the view. Next.js's own search params are held
+ * up while a refresh is in flight, which used to leave a swipe hanging for as
+ * long as the server took, so `ahead` goes first until they catch up.
  */
 function useCalendarNavigation(semesterId) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [ahead, setAhead] = useState(null);
+  if (ahead && isSamePlace(ahead, searchParams)) setAhead(null);
   const [loading, startTransition] = useTransition();
   const [target, setTarget] = useOptimistic(null);
   const refreshTimer = useRef(null);
   useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  useEffect(() => {
+    // Back and Forward say where to go themselves.
+    const follow = () => setAhead(null);
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
 
   const navigate = useCallback(
     (href) => {
@@ -88,19 +101,23 @@ function useCalendarNavigation(semesterId) {
       const url = new URL(href, window.location.href);
       const sameData = url.pathname === "/calendar" && url.searchParams.get("semester") === semesterId;
       if (sameData && !loading) {
-        if (url.href !== window.location.href) window.history.pushState(null, "", href);
+        if (url.href !== window.location.href) {
+          window.history.pushState(null, "", href);
+          setAhead(url.searchParams);
+        }
         refreshTimer.current = setTimeout(() => router.refresh(), REFRESH_DELAY_MS);
         return;
       }
+      setAhead(null);
       startTransition(() => {
-        if (url.pathname === "/calendar") setTarget(url.search);
+        if (url.pathname === "/calendar") setTarget(url.searchParams);
         router.push(href);
       });
     },
     [router, semesterId, loading, setTarget],
   );
 
-  return { navigate, target, loading: target !== null };
+  return { navigate, params: target ?? ahead ?? searchParams, loading: target !== null };
 }
 
 /** The whole calendar page, from data the server has already read. */
@@ -118,11 +135,10 @@ export function CalendarScreen({
   defaultMonth,
   initialEditorData,
 }) {
-  const searchParams = useSearchParams();
-  const { navigate, target, loading } = useCalendarNavigation(semester.id);
+  const { navigate, params: place, loading } = useCalendarNavigation(semester.id);
   const nav = useMemo(() => ({ navigate, loading }), [navigate, loading]);
 
-  const params = Object.fromEntries(target === null ? searchParams : new URLSearchParams(target));
+  const params = Object.fromEntries(place);
   const { view, month, week: weekAnchor, day } = readCalendarParams(params, defaultMonth);
   const shownSemester = (loading && semesters.find((s) => s.id === params.semester)) || semester;
   // Picking a semester from the list leaves its opening month to the server.

@@ -106,3 +106,62 @@ test("on a phone, Day view shows two days, Week view all seven, and both swipe",
   await swipe(page, { from: 80, to: 300, y: 450 });
   await expect(heading(page, "Mar 7 - 13, 2027")).toBeVisible();
 });
+
+test("on a phone, a day swipe held and let go lands at once, even while the server is slow", async ({ page }) => {
+  // The Saturday before a week that crosses into April.
+  await page.goto("/calendar?view=day&day=2027-03-27");
+  const column = (iso) => page.getByRole("button", { name: `Add event on ${iso}` });
+  const left = async (iso) => Math.round((await column(iso).boundingBox()).x);
+  await expect(column("2027-03-27")).toBeInViewport({ ratio: 1 });
+  const rest = [await left("2027-03-27"), await left("2027-03-28")];
+
+  const lands = async (first, second, name) => {
+    // Well short of the second a swipe waits before giving up.
+    await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName(name, { timeout: 500 });
+    await expect.poll(async () => [await left(first), await left(second)]).toEqual(rest);
+  };
+  const holdAndLetGo = async (path) => {
+    const finger = await startSwipe(page, { y: 450, ...path });
+    await page.waitForTimeout(600);
+    await finger.lift();
+  };
+
+  // Every answer from the server waits, so the refresh after the first swipe
+  // is still going during all the others.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  const refreshing = page.waitForRequest((request) => request.url().includes("_rsc="));
+  await swipe(page, { from: 300, to: 180, y: 450 });
+  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
+  await refreshing;
+
+  const forward = { from: 300, to: 160 };
+  const back = { from: 100, to: 240 };
+  await holdAndLetGo(forward);
+  await lands("2027-03-29", "2027-03-30", "Monday, March 29");
+  await holdAndLetGo(back);
+  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
+  await holdAndLetGo(back); // Into the week before.
+  await lands("2027-03-27", "2027-03-28", "Saturday, March 27");
+  await holdAndLetGo({ from: 300, to: 260 }); // Too short to turn.
+  await lands("2027-03-27", "2027-03-28", "Saturday, March 27");
+
+  for (let i = 0; i < 4; i++) await swipe(page, { ...forward, y: 450 });
+  await lands("2027-03-31", "2027-04-01", "Wednesday, March 31");
+  await holdAndLetGo(forward); // Into the next month.
+  await lands("2027-04-01", "2027-04-02", "Thursday, April 1");
+  await expect(heading(page, "April 2027")).toBeVisible();
+
+  release();
+  await page.waitForTimeout(500);
+  await lands("2027-04-01", "2027-04-02", "Thursday, April 1");
+  await page.goBack();
+  await lands("2027-03-31", "2027-04-01", "Wednesday, March 31");
+});

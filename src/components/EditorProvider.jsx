@@ -108,7 +108,8 @@ export function EditorProvider({
 
   const writeParams = useCallback(
     (patch, push) => {
-      const url = buildCalendarHref(searchParams, patch);
+      // The address bar, not searchParams, which can trail just after a move.
+      const url = buildCalendarHref(new URLSearchParams(window.location.search), patch);
       // Opening pushes a history entry so the browser Back button closes the
       // editor (via popstate → useSearchParams). Closing replaces in place so
       // we always land on a clean calendar URL, even for a cold-loaded
@@ -119,7 +120,7 @@ export function EditorProvider({
         window.history.replaceState(null, "", url);
       }
     },
-    [searchParams],
+    [],
   );
 
   const openEvent = useCallback(
