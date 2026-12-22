@@ -299,3 +299,12 @@ export function centsToDisplay(cents) {
     maximumFractionDigits: 2,
   })}`;
 }
+
+// Expected minus actual for one line. Positive means under plan, negative
+// means over. Null until both sides exist, since a missing expected or a
+// not-yet-paid actual has nothing to compare.
+export function varianceCents(expectedCents, actualCents) {
+  if (expectedCents === null || expectedCents === undefined) return null;
+  if (!actualCents || actualCents <= 0) return null;
+  return expectedCents - actualCents;
+}

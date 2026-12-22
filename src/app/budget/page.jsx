@@ -13,6 +13,7 @@ import {
   alertMessage,
   isExpectedSpendPending,
   capSharePct,
+  varianceCents,
 } from "@/lib/budget";
 import { equipmentItemsForSemester } from "@/lib/equipment";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
@@ -134,8 +135,15 @@ export default async function BudgetPage({
         contribution && contribution.baseActualCents > 0
           ? centsToDisplay(contribution.baseActualCents)
           : "—",
+      varianceCents: varianceCents(event.expectedSpendCents, contribution?.baseActualCents ?? 0),
     };
   });
+  const eventTotals = columnTotals(
+    sortedEvents.map((event) => ({
+      expectedCents: event.expectedSpendCents,
+      actualCents: budget.perEvent.get(event.id)?.baseActualCents ?? 0,
+    })),
+  );
 
   const equipmentRows = [...equipment]
     .sort((a, b) => a.priority - b.priority)
@@ -157,8 +165,15 @@ export default async function BudgetPage({
           contribution && contribution.baseActualCents > 0
             ? centsToDisplay(contribution.baseActualCents)
             : "—",
+        varianceCents: varianceCents(item.expectedCostCents, contribution?.baseActualCents ?? 0),
       };
     });
+  const equipmentTotals = columnTotals(
+    equipment.map((item) => ({
+      expectedCents: item.expectedCostCents,
+      actualCents: budget.perEquipment.get(item.id)?.baseActualCents ?? 0,
+    })),
+  );
 
   // Everything else counting against the cap this semester, excluding
   // equipment entirely — the equipment editor adds back every other item's
@@ -342,6 +357,7 @@ export default async function BudgetPage({
                 <th className="p-3 text-xs font-semibold tracking-wide uppercase">Category</th>
                 <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
                 <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
+                <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Difference</th>
               </tr>
             </thead>
             <tbody>
@@ -373,9 +389,11 @@ export default async function BudgetPage({
                     )}
                   </td>
                   <td className="tabular-figures p-3 text-right text-brand-ink/75">{row.actualDisplay}</td>
+                  <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                 </tr>
               ))}
             </tbody>
+            <TotalsFooter totals={eventTotals} leadingCells={2} />
           </table>
         </div>
 
@@ -394,6 +412,11 @@ export default async function BudgetPage({
               <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-ink/75">
                 <span>Expected: {row.expectedDisplay}</span>
                 <span>Actual: {row.actualDisplay}</span>
+                {row.varianceCents !== null && (
+                  <span>
+                    <VarianceText cents={row.varianceCents} />
+                  </span>
+                )}
               </div>
               {(row.capPct !== null || row.pending) && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -437,6 +460,7 @@ export default async function BudgetPage({
                     <th className="p-3 text-xs font-semibold tracking-wide uppercase">Item</th>
                     <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Expected</th>
                     <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Actual</th>
+                    <th className="p-3 text-right text-xs font-semibold tracking-wide uppercase">Difference</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -480,9 +504,11 @@ export default async function BudgetPage({
                         )}
                       </td>
                       <td className="tabular-figures p-3 text-right text-brand-ink/75">{row.actualDisplay}</td>
+                      <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                     </tr>
                   ))}
                 </tbody>
+                <TotalsFooter totals={equipmentTotals} leadingCells={1} />
               </table>
             </div>
 
@@ -510,6 +536,11 @@ export default async function BudgetPage({
                   <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-ink/70">
                     <span>Expected: {row.expectedDisplay}</span>
                     <span>Actual: {row.actualDisplay}</span>
+                    {row.varianceCents !== null && (
+                      <span>
+                        <VarianceText cents={row.varianceCents} />
+                      </span>
+                    )}
                   </div>
                   {(row.capPct !== null || row.pending) && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -576,5 +607,49 @@ function LeftToSpendCard({ label, remainingCents, spentPct }) {
         />
       </div>
     </div>
+  );
+}
+
+// Sums only lines that carry a figure. The difference compares just the lines
+// with both an expected and a paid amount, so a line still waiting on its
+// bill doesn't read as a saving.
+function columnTotals(lines) {
+  let expectedCents = 0;
+  let actualCents = 0;
+  let comparedCents = 0;
+  let compared = false;
+  for (const line of lines) {
+    expectedCents += line.expectedCents ?? 0;
+    actualCents += line.actualCents;
+    const diff = varianceCents(line.expectedCents, line.actualCents);
+    if (diff !== null) {
+      comparedCents += diff;
+      compared = true;
+    }
+  }
+  return { expectedCents, actualCents, varianceCents: compared ? comparedCents : null };
+}
+
+function VarianceText({ cents }) {
+  if (cents === null) return <span className="text-brand-ink/50">—</span>;
+  if (cents === 0) return <span className="text-brand-ink/75">On plan</span>;
+  const over = cents < 0;
+  return (
+    <span className={over ? "font-semibold text-red-600" : "text-green-700"}>
+      {centsToDisplay(Math.abs(cents))} {over ? "over" : "under"}
+    </span>
+  );
+}
+
+function TotalsFooter({ totals, leadingCells }) {
+  return (
+    <tfoot>
+      <tr className="border-t border-paper-line bg-brand-ink/[0.04] font-semibold text-brand-ink">
+        <td className="p-3" colSpan={leadingCells}>Total</td>
+        <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.expectedCents)}</td>
+        <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.actualCents)}</td>
+        <td className="tabular-figures p-3 text-right"><VarianceText cents={totals.varianceCents} /></td>
+      </tr>
+    </tfoot>
   );
 }
