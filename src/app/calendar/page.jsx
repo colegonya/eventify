@@ -17,9 +17,10 @@ import {
   formatISODate,
   todayInTimeZone,
 } from "@/lib/dates";
-import { buildCalendarHref, readCalendarParams } from "@/lib/calendarUrl";
+import { calendarLinks } from "@/lib/calendarNav";
+import { readCalendarParams } from "@/lib/calendarUrl";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
-import { landingMonth, resolveSemester, semesterForRange } from "@/lib/semesters";
+import { landingMonth, resolveSemester } from "@/lib/semesters";
 import { getEditorSupportingDataAction } from "@/lib/actions";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { MarkersDialog } from "@/components/MarkersDialog";
@@ -118,42 +119,7 @@ export default async function CalendarPage({
   const gridDates =
     view === "day" ? [parseISODate(day)] : view === "week" ? getWeekGridDates(weekAnchor) : getMonthGridDates(month);
 
-  const currentParams = new URLSearchParams();
-  for (const key of ["semester", "month", "view", "week", "day", "event", "new", "date"]) {
-    const value = params[key];
-    if (value) currentParams.set(key, value);
-  }
-
-  // Moving to another range also moves to the semester it belongs to.
-  // See semesterForRange.
-  const semesterAt = (from, to) => semesterForRange(semesters, semester, from, to).id;
-  const monthHref = (target) =>
-    buildCalendarHref(currentParams, {
-      semester: semesterAt(`${target}-01`, `${target}-31`),
-      month: target,
-      view: null,
-      week: null,
-      day: null,
-    });
-  const weekHref = (target) => {
-    const days = getWeekGridDates(target);
-    return buildCalendarHref(currentParams, {
-      semester: semesterAt(formatISODate(days[0]), formatISODate(days[6])),
-      view: "week",
-      week: target,
-      month: null,
-      day: null,
-    });
-  };
-  const dayHref = (target) =>
-    buildCalendarHref(currentParams, {
-      semester: semesterAt(target, target),
-      view: "day",
-      day: target,
-      month: null,
-      week: null,
-    });
-
+  const { month: monthHref, week: weekHref, day: dayHref } = calendarLinks(semesters, semester);
   const shiftDay = (delta) => formatISODate(addDays(parseISODate(day), delta));
   const nav = {
     day: { label: dayLabel(anchor), prev: () => dayHref(shiftDay(-1)), next: () => dayHref(shiftDay(1)), today: () => dayHref(todayIso) },
@@ -177,7 +143,7 @@ export default async function CalendarPage({
     ["month", "Month", monthHref(anchor.slice(0, 7))],
   ];
   const miniMonth = anchor.slice(0, 7);
-  const highlighted = new Set(view === "month" ? [] : gridDates.map(formatISODate));
+  const highlighted = view === "month" ? [] : gridDates.map(formatISODate);
   const viewProps = { dates: gridDates, todayIso, events, markers, categories, conflicts };
 
   return (
@@ -196,7 +162,15 @@ export default async function CalendarPage({
         <AddEventButton date={anchor} className="flex shrink-0 self-start rounded-xl px-5 py-2.5 text-sm shadow-[var(--shadow-hover)]">
           <span aria-hidden>+</span> New event
         </AddEventButton>
-        <MiniMonth month={miniMonth} todayIso={todayIso} highlighted={highlighted} dayHref={dayHref} />
+        <MiniMonth
+          key={miniMonth}
+          month={miniMonth}
+          view={view}
+          todayIso={todayIso}
+          highlighted={highlighted}
+          semesters={semesters}
+          semester={semester}
+        />
         <BudgetCard label={semester.label} plannedCents={plannedCents} capCents={semester.maxBudgetCents} />
         <CategoryList categories={categories} />
         <div className="flex flex-col items-start gap-2 border-t border-paper-line pt-3">

@@ -3,9 +3,9 @@ import {
   landingMonth,
   parseSemesterFields,
   resolveSemester,
-  semesterForRange,
   semesterIdFromLabel,
 } from "@/lib/semesters";
+import { calendarLinks, semesterForRange } from "@/lib/calendarNav";
 
 const formData = (fields) => {
   const data = new FormData();
@@ -140,6 +140,16 @@ describe("choosing a semester", () => {
 
     it("ignores a semester that no longer exists", () => {
       expect(resolveSemester(semesters, "deleted", "2027-02-01")).toBe(spring);
+    });
+  });
+
+  describe("calendarLinks", () => {
+    it("links to a range in the semester it belongs to", () => {
+      const links = calendarLinks(semesters, fall);
+      expect(links.month("2026-12")).toBe(`/calendar?semester=${fall.id}&month=2026-12`);
+      expect(links.month("2027-01")).toBe(`/calendar?semester=${spring.id}&month=2027-01`);
+      expect(links.week("2026-11-18")).toBe(`/calendar?semester=${fall.id}&view=week&week=2026-11-18`);
+      expect(links.day("2027-01-20")).toBe(`/calendar?semester=${spring.id}&view=day&day=2027-01-20`);
     });
   });
 
