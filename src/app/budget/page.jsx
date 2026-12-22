@@ -140,6 +140,10 @@ export default async function BudgetPage({
       event,
       share,
       excluded: isExcludedFromBudgetTotal(categoriesById.get(event.category)),
+      expectedRevenueCents: contribution?.expectedRevenueCents ?? 0,
+      actualRevenueCents: contribution?.actualRevenueCents ?? 0,
+      // Until what was collected is entered, the expected figure stands in.
+      revenueIsEstimate: event.actualRevenueCents == null,
       categoryLabel: categoriesById.get(event.category)?.label ?? "Uncategorized",
       href: `/calendar?semester=${semester.id}&month=${event.startDate.slice(0, 7)}&event=${event.id}`,
       expectedDisplay:
@@ -163,11 +167,15 @@ export default async function BudgetPage({
   // Totals follow the top cards: our share only, and nothing from categories
   // the budget leaves out.
   const eventTotals = columnTotals(rows.filter((row) => !row.excluded).map((row) => row.share));
+  const countedRows = rows.filter((row) => !row.excluded);
+  const eventRevenue = {
+    expectedCents: countedRows.reduce((sum, row) => sum + row.expectedRevenueCents, 0),
+    actualCents: countedRows.reduce((sum, row) => sum + row.actualRevenueCents, 0),
+  };
   const eventTotalNote = [
     rows.some((row) => row.share.isShared) && "our share",
     rows.some((row) => row.excluded && (row.share.expectedCents || row.share.actualCents)) &&
       "counted categories only",
-    budget.expectedRevenueCents + budget.actualRevenueCents > 0 && "before revenue",
   ]
     .filter(Boolean)
     .join(", ");
@@ -423,16 +431,18 @@ export default async function BudgetPage({
                       </span>
                     )}
                     <ShareNote share={row.share} cents={row.share.expectedCents} />
+                    <RevenueNote cents={row.expectedRevenueCents} />
                   </td>
                   <td className="tabular-figures p-3 text-right text-brand-ink/75">
                     {row.actualDisplay}
                     <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                    <RevenueNote cents={row.actualRevenueCents} estimate={row.revenueIsEstimate} />
                   </td>
                   <td className="tabular-figures p-3 text-right"><VarianceText cents={row.varianceCents} /></td>
                 </tr>
               ))}
             </tbody>
-            <TotalsFooter totals={eventTotals} leadingCells={2} note={eventTotalNote} />
+            <TotalsFooter totals={eventTotals} leadingCells={2} note={eventTotalNote} revenue={eventRevenue} />
           </table>
         </div>
 
@@ -453,10 +463,12 @@ export default async function BudgetPage({
                 <span>
                   Expected: {row.expectedDisplay}
                   <ShareNote share={row.share} cents={row.share.expectedCents} />
+                  <RevenueNote cents={row.expectedRevenueCents} />
                 </span>
                 <span>
                   Actual: {row.actualDisplay}
                   <ShareNote share={row.share} cents={row.share.actualCents || null} />
+                  <RevenueNote cents={row.actualRevenueCents} estimate={row.revenueIsEstimate} />
                 </span>
                 {row.excluded && <span className="text-brand-ink/50">not in budget total</span>}
                 {row.varianceCents !== null && (
@@ -484,7 +496,7 @@ export default async function BudgetPage({
               )}
             </div>
           ))}
-          <MobileTotals totals={eventTotals} note={eventTotalNote} />
+          <MobileTotals totals={eventTotals} note={eventTotalNote} revenue={eventRevenue} />
         </div>
       </div>
 
@@ -691,18 +703,35 @@ function VarianceText({ cents }) {
   );
 }
 
-function TotalsFooter({ totals, leadingCells, note }) {
+function TotalsFooter({ totals, leadingCells, note, revenue }) {
+  const hasRevenue = Boolean(revenue?.expectedCents || revenue?.actualCents);
   return (
     <tfoot>
       <tr className="border-t border-paper-line bg-brand-ink/[0.04] font-semibold text-brand-ink">
         <td className="p-3" colSpan={leadingCells}>
-          Total
+          {hasRevenue ? "Total cost" : "Total"}
           {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
         </td>
         <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.expectedCents)}</td>
         <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.actualCents)}</td>
         <td className="tabular-figures p-3 text-right"><VarianceText cents={totals.varianceCents} /></td>
       </tr>
+      {hasRevenue && (
+        <>
+          <tr className="bg-brand-ink/[0.04] text-brand-ink/75">
+            <td className="px-3 py-1" colSpan={leadingCells}>Revenue</td>
+            <td className="tabular-figures px-3 py-1 text-right">−{centsToDisplay(revenue.expectedCents)}</td>
+            <td className="tabular-figures px-3 py-1 text-right">−{centsToDisplay(revenue.actualCents)}</td>
+            <td />
+          </tr>
+          <tr className="bg-brand-ink/[0.04] font-semibold text-brand-ink">
+            <td className="p-3" colSpan={leadingCells}>Net</td>
+            <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.expectedCents - revenue.expectedCents)}</td>
+            <td className="tabular-figures p-3 text-right">{centsToDisplay(totals.actualCents - revenue.actualCents)}</td>
+            <td />
+          </tr>
+        </>
+      )}
     </tfoot>
   );
 }
@@ -779,11 +808,12 @@ function MobileSortLinks({ keys, sort, hrefFor }) {
   );
 }
 
-function MobileTotals({ totals, note }) {
+function MobileTotals({ totals, note, revenue }) {
+  const hasRevenue = Boolean(revenue?.expectedCents || revenue?.actualCents);
   return (
     <div className="bg-brand-ink/[0.04] p-3 text-brand-ink">
       <div className="font-semibold">
-        Total
+        {hasRevenue ? "Total cost" : "Total"}
         {note && <span className="ml-1.5 text-xs font-normal text-brand-ink/60">({note})</span>}
       </div>
       <div className="tabular-figures mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -793,6 +823,18 @@ function MobileTotals({ totals, note }) {
           <VarianceText cents={totals.varianceCents} />
         </span>
       </div>
+      {hasRevenue && (
+        <div className="tabular-figures mt-1 text-xs">
+          <div className="text-brand-ink/75">
+            Revenue: expected −{centsToDisplay(revenue.expectedCents)}, actual −
+            {centsToDisplay(revenue.actualCents)}
+          </div>
+          <div className="mt-1 font-semibold">
+            Net: expected {centsToDisplay(totals.expectedCents - revenue.expectedCents)}, actual{" "}
+            {centsToDisplay(totals.actualCents - revenue.actualCents)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -811,4 +853,13 @@ function sharedLine(event, contribution) {
 function ShareNote({ share, cents }) {
   if (!share.isShared || cents === null) return null;
   return <div className="text-[11px] text-brand-ink/60">our share {centsToDisplay(cents)}</div>;
+}
+
+function RevenueNote({ cents, estimate }) {
+  if (!cents) return null;
+  return (
+    <div className="text-[11px] text-green-700">
+      {estimate ? "est. revenue" : "revenue"} {centsToDisplay(cents)}
+    </div>
+  );
 }
