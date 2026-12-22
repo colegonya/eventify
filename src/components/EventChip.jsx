@@ -1,5 +1,5 @@
 import { formatTime } from "@/lib/timeGrid";
-import { blockStyle, ConflictIcon, eventTitle, FALLBACK_COLOR } from "@/components/calendar/EventMark";
+import { blockStyle, ConflictIcon, eventTitle, FALLBACK_COLOR, rowHover } from "@/components/calendar/EventMark";
 
 /**
  * An event in a month cell. A timed, one-day event is a dot, its time and its
@@ -19,7 +19,7 @@ export function EventChip({ event, severity, category, iso }) {
       <span
         title={title}
         style={style}
-        className={`flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${starts ? "rounded-l-md" : "-ml-1.5"} ${ends ? "rounded-r-md" : "-mr-1.5"}`}
+        className={`event-hover flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${starts ? "rounded-l-md" : "-ml-1.5"} ${ends ? "rounded-r-md" : "-mr-1.5"}`}
       >
         <ConflictIcon severity={severity} color={style.color} />
         {/* A bar that carries on from yesterday is named once per week. */}
@@ -29,7 +29,7 @@ export function EventChip({ event, severity, category, iso }) {
   }
 
   return (
-    <span title={title} className="flex h-[22px] items-center gap-1.5 px-1 text-xs">
+    <span title={title} style={rowHover(color)} className="event-hover flex h-[22px] items-center gap-1.5 rounded-md px-1 text-xs">
       <span
         aria-hidden
         className="h-2 w-2 shrink-0 rounded-full"

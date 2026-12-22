@@ -52,3 +52,21 @@ test("switching a category off hides its events", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Mixer" }).uncheck();
   await expect(page.getByRole("button", { name })).toHaveCount(0);
 });
+
+test("pointing at an event changes how it looks in every view", async ({ page }) => {
+  const name = uniqueName("E2E Hover");
+  await page.goto(`/calendar?month=${month}`);
+  await page.getByRole("button", { name: `Add event on ${today}` }).click();
+  const quick = page.getByRole("dialog", { name: "Quick add event" });
+  await quick.getByLabel("Title").fill(name);
+  await quick.getByRole("button", { name: "Save" }).click();
+  await expect(quick).toBeHidden();
+
+  for (const view of [`month=${month}`, `view=week&week=${today}`, `view=day&day=${today}`]) {
+    await page.goto(`/calendar?${view}`);
+    const event = page.getByTitle(name);
+    await expect(event).toHaveCSS("box-shadow", "none");
+    await event.hover();
+    await expect(event).not.toHaveCSS("box-shadow", "none");
+  }
+});

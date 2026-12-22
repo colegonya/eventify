@@ -160,7 +160,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                       style={style}
                       {...drag(event, iso)}
                       onClick={() => select(event.id)}
-                      className="flex min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-xs leading-5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                      className="event-hover flex min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-xs leading-5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                     >
                       <ConflictIcon severity={severity} color={style.color} />
                       <span className="truncate">{event.name}</span>
@@ -217,7 +217,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                       left: `calc(${(column / count) * 100}% + 2px)`,
                       width: `calc(${100 / count}% - 4px)`,
                     }}
-                    className="absolute flex flex-col items-start justify-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+                    className="event-hover absolute flex flex-col items-start justify-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
                   >
                     <span className="flex items-start gap-1 font-semibold">
                       <ConflictIcon severity={severity} color={event.status === "tentative" ? undefined : style.color} />

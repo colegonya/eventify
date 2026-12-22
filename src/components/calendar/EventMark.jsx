@@ -34,10 +34,17 @@ export function ConflictIcon({ severity, color = ICON_COLORS[severity] }) {
   );
 }
 
+const tint = (color) => `color-mix(in srgb, ${color} 22%, transparent)`;
+
+/** For a month row with no fill of its own: its category color, faintly. */
+export const rowHover = (color) => ({ "--event-hover": tint(color) });
+
 /** Solid for a confirmed event, a dashed outline for a tentative one. */
 export function blockStyle(event, category) {
   const color = category?.color ?? FALLBACK_COLOR;
+  const lift = { "--event-lift": "0 2px 8px rgba(28, 28, 26, 0.28)" };
+  // A filled event darkens; an outlined one fills with its color.
   return event.status === "tentative"
-    ? { background: "var(--background)", color: "var(--color-brand-ink)", border: `1.5px dashed ${color}` }
-    : { background: color, color: contrastTextColor(color), border: `1.5px solid ${color}` };
+    ? { ...lift, "--event-hover": tint(color), background: "var(--background)", color: "var(--color-brand-ink)", border: `1.5px dashed ${color}` }
+    : { ...lift, "--event-hover": "rgba(0, 0, 0, 0.18)", background: color, color: contrastTextColor(color), border: `1.5px solid ${color}` };
 }

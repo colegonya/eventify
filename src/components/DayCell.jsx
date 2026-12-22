@@ -120,7 +120,7 @@ export function DayCell({
             <button
               type="button"
               onClick={() => openEvent(event.id)}
-              className="block w-full rounded-md text-left hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              className="block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <EventChip
                 event={event}
