@@ -46,6 +46,7 @@ import { requireSession } from "@/lib/session";
 import { semesterIdFromLabel, parseSemesterFields, parseMaxBudget } from "@/lib/semesters";
 import { fail, isRealIsoDate, LIMITS, ok } from "@/lib/validation";
 import { parseEventForm } from "@/lib/forms/event";
+import { parseSpendForm } from "@/lib/forms/spend";
 import { parseEquipmentForm } from "@/lib/forms/equipment";
 import {
   parseCategoriesForm,
@@ -167,6 +168,39 @@ export async function saveEventAction(formData) {
     ...fields,
     host,
   });
+  revalidatePath("/calendar");
+  revalidatePath("/budget");
+  return ok();
+}
+
+/**
+ * The budget page's quick entry. Changes only the figures on the form, on top
+ * of the event as it's stored now.
+ */
+export async function recordSpendAction(formData) {
+  await requireSession();
+  const semesterId = String(formData.get("semesterId") ?? "");
+  const eventId = String(formData.get("eventId") ?? "");
+  const parsed = parseSpendForm(formData);
+  if (!parsed.ok) return parsed;
+  const { expectedSpendCents, payment } = parsed.data;
+
+  const event = (await getEvents(semesterId)).find((e) => e.id === eventId);
+  if (!event) return fail("That event no longer exists. Reload the page.");
+
+  if (payment && event.actualSpend.length >= LIMITS.lineItems) {
+    return fail(`Keep it to ${LIMITS.lineItems} actual-spend lines or fewer.`);
+  }
+
+  const next = { ...event };
+  if (expectedSpendCents !== undefined && expectedSpendCents !== event.expectedSpendCents) {
+    next.expectedSpendCents = expectedSpendCents;
+    // An approval was for the old figure.
+    next.expectedSpendApproval = "pending";
+  }
+  if (payment) next.actualSpend = [...event.actualSpend, { id: crypto.randomUUID(), ...payment }];
+
+  await saveEvent(next);
   revalidatePath("/calendar");
   revalidatePath("/budget");
   return ok();
