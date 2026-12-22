@@ -27,6 +27,7 @@ import { updateMaxBudgetAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { SavedNotice } from "@/components/SavedNotice";
 import { EQUIPMENT_COLOR } from "@/lib/constants";
+import { RecordSpend } from "@/components/RecordSpend";
 
 export default async function BudgetPage({
   searchParams,
@@ -402,6 +403,13 @@ export default async function BudgetPage({
                     <Link href={row.href} className="text-brand-ink transition-colors hover:text-brand-primary hover:underline">
                       {row.event.name}
                     </Link>
+                    <RecordSpend
+                      semesterId={semester.id}
+                      eventId={row.event.id}
+                      eventName={row.event.name}
+                      expectedCents={row.event.expectedSpendCents}
+                      isShared={row.share.isShared}
+                    />
                   </td>
                   <td className="p-3 text-brand-ink/75">
                     {row.categoryLabel}
@@ -482,6 +490,13 @@ export default async function BudgetPage({
                   )}
                 </div>
               )}
+              <RecordSpend
+                semesterId={semester.id}
+                eventId={row.event.id}
+                eventName={row.event.name}
+                expectedCents={row.event.expectedSpendCents}
+                isShared={row.share.isShared}
+              />
             </div>
           ))}
           <MobileTotals totals={eventTotals} note={eventTotalNote} />
