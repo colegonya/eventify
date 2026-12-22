@@ -110,7 +110,7 @@ test("closing the event editor asks first only when something changed", async ({
   await expect(discardPrompt).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing" }).click();
 
-  await dialog.getByRole("button", { name: "Close ✕" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(discardPrompt).toBeVisible();
   await dialog.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();

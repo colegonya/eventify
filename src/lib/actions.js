@@ -529,5 +529,5 @@ export async function saveCategoriesAction(formData) {
 export async function dismissOnboardingChecklistAction() {
   await requireSession();
   await dismissOnboardingChecklist();
-  revalidatePath("/calendar");
+  revalidatePath("/settings");
 }

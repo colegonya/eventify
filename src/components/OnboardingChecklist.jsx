@@ -13,7 +13,7 @@ export function OnboardingChecklist() {
     <div className="flex flex-col gap-2 rounded-md border border-paper-line bg-background p-4 shadow-[var(--shadow-resting)]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-brand-ink">Get the most out of your calendar</h2>
+          <h2 className="text-[15px] font-semibold text-brand-ink">Finish setting up</h2>
           <p className="mt-0.5 text-xs text-brand-ink/75">A few things worth doing once, whenever you get a minute:</p>
         </div>
         <form action={dismissOnboardingChecklistAction}>

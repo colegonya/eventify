@@ -333,10 +333,12 @@ export async function getCalendarGridData(semesterId) {
   pipeline.hgetall(KEYS.events(semesterId));
   pipeline.hgetall(KEYS.markers(semesterId));
   pipeline.hgetall(KEYS.categories);
+  pipeline.hgetall(KEYS.equipment);
 
-  const [events, markers, categories] = await pipeline.exec();
+  const [events, markers, categories, equipment] = await pipeline.exec();
 
   return {
+    equipmentItems: inSortOrder(equipment),
     events: hashValues(events),
     // Normalized here rather than at the render site so a pre-existing record
     // written as {opponent} reaches the calendar already looking current.

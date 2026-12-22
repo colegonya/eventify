@@ -1,5 +1,6 @@
 import { requireSemesters } from "@/lib/setup";
-import { getBrandingSettings } from "@/lib/data";
+import { getBrandingSettings, isOnboardingChecklistDismissed } from "@/lib/data";
+import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { BRAND_COLOR_VARS } from "@/lib/config";
 import {
   createSemesterAction,
@@ -60,6 +61,7 @@ export default async function SettingsPage({ searchParams }) {
   const params = await searchParams;
   const semesters = await requireSemesters();
   const { chapterName, colors, appTitle, appTitleOverride, words, timeZone } = await getBrandingSettings();
+  const showOnboardingChecklist = !(await isOnboardingChecklistDismissed());
   // The saved zone always appears, even an alias the runtime doesn't list,
   // so saving the form never silently switches it to the first option.
   const otherTimeZones = [...new Set([timeZone, ...Intl.supportedValuesOf("timeZone")])]
@@ -71,6 +73,8 @@ export default async function SettingsPage({ searchParams }) {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <Masthead>Settings</Masthead>
+
+      {showOnboardingChecklist && <OnboardingChecklist />}
 
       {errorMessage && (
         <p

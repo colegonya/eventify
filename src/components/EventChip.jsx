@@ -1,39 +1,45 @@
-import { CONFLICT_STYLES, CONFLICT_LABELS } from "@/lib/constants";
-import { contrastTextColor } from "@/lib/color";
+import { formatTime } from "@/lib/timeGrid";
+import { blockStyle, ConflictIcon, eventTitle, FALLBACK_COLOR } from "@/components/calendar/EventMark";
 
-const FALLBACK_COLOR = "#64748b";
-
-export function EventChip({
-  event,
-  severity,
-  category,
-}) {
+/**
+ * An event in a month cell. A timed, one-day event is a dot, its time and its
+ * name. An all-day or multi-day one is a solid bar.
+ */
+export function EventChip({ event, severity, category, iso }) {
+  const multiDay = event.endDate > event.startDate;
+  const title = eventTitle(event, category, severity);
   const color = category?.color ?? FALLBACK_COLOR;
-  const style = severity ? CONFLICT_STYLES[severity] : { background: color, color: contrastTextColor(color) };
-  const timeLabel = event.startTime ? ` · ${event.startTime}` : "";
-  const categoryLabel = category?.label ?? "Uncategorized";
-
   const tentative = event.status === "tentative";
 
+  if (!event.startTime || multiDay) {
+    const style = blockStyle(event, category);
+    const starts = !iso || iso === event.startDate;
+    const ends = !iso || iso === event.endDate;
+    return (
+      <span
+        title={title}
+        style={style}
+        className={`flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${starts ? "rounded-l-md" : "-ml-1.5"} ${ends ? "rounded-r-md" : "-mr-1.5"}`}
+      >
+        <ConflictIcon severity={severity} color={style.color} />
+        {/* A bar that carries on from yesterday is named once per week. */}
+        <span className={`truncate ${starts || new Date(`${iso}T00:00:00Z`).getUTCDay() === 0 ? "" : "text-transparent"}`}>{event.name}</span>
+      </span>
+    );
+  }
+
   return (
-    <div
-      // Says which conflict this is, not just that there is one: red and amber
-      // mean different things and the chip is where an officer looks first.
-      title={`${event.name} (${categoryLabel})${severity ? ` — ${CONFLICT_LABELS[severity]}` : ""}${tentative ? " — tentative, unconfirmed" : ""}`}
-      style={style}
-      // Single-line truncation at every breakpoint. This used to be `truncate`
-      // plus `md:line-clamp-2`, but -webkit-line-clamp never engaged (the
-      // element kept a non--webkit-box display), so on desktop a long name
-      // rendered two lines with the second sliced through the middle of the
-      // glyphs and no ellipsis. One clean truncated line also fits more events
-      // per day cell, and the full name is always in the title tooltip.
-      className={`truncate rounded-xs px-1.5 py-1 text-[11px] font-medium leading-tight ${
-        tentative ? "border-2 border-dashed border-white/80 italic" : ""
-      }`}
-    >
-      {severity && <span aria-hidden>⚠ </span>}
-      {event.name}
-      {timeLabel}
-    </div>
+    <span title={title} className="flex h-[22px] items-center gap-1.5 px-1 text-xs">
+      <span
+        aria-hidden
+        className="h-2 w-2 shrink-0 rounded-full"
+        style={tentative ? { border: `2px solid ${color}` } : { background: color }}
+      />
+      <span className="tabular-figures shrink-0 text-brand-ink/70">{formatTime(event.startTime, true)}</span>
+      <span className={`min-w-0 flex-1 truncate font-medium ${tentative ? "text-brand-ink/70" : "text-brand-ink"}`}>
+        {event.name}
+      </span>
+      <ConflictIcon severity={severity} />
+    </span>
   );
 }

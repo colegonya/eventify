@@ -2,8 +2,8 @@
 name: Greek Social Calendar
 description: A ruled, printed-planner system for a chapter's semester of events, budget, and contacts
 colors:
-  paper: "#F6F5F2"
-  paper-line: "#DEDBD3"
+  paper: "#FFFFFF"
+  paper-line: "#E4E6EA"
   surface-1: "rgba(28, 28, 26, 0.035)"
   surface-2: "rgba(28, 28, 26, 0.06)"
   brand-primary: "#1E3A5F"
@@ -68,6 +68,9 @@ components:
 ---
 
 # Design System: Greek Social Calendar
+
+> **Calendar page, December 2026.** The calendar and event editor now follow the conventions of Google Calendar and Apple Calendar, and where this note and the planner rules below disagree, this note wins for them: a plain white ground, rounded 8 to 16px controls, a sidebar with mini month, budget and category filters, Day/Week/Month views with an hour grid, a quick-add box, and on phones a bottom tab bar, dots with a day list, and sheets. Conflicts keep the category color and add a red or amber triangle. Tentative events are dashed outlines. The calendar has no masthead band.
+
 
 ## Overview
 

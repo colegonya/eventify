@@ -5,13 +5,15 @@ export const CALENDAR_PARAM_KEYS = [
   "month",
   "view",
   "week",
+  "day",
   "event",
   "new",
   "date",
+  "time",
 ];
 
-const NAV_KEYS = ["semester", "month", "view", "week"];
-const EDITOR_KEYS = ["event", "new", "date"];
+const NAV_KEYS = ["semester", "month", "view", "week", "day"];
+const EDITOR_KEYS = ["event", "new", "date", "time"];
 
 /**
  * Builds a /calendar href from the current query params plus a patch.
@@ -52,8 +54,10 @@ export function buildCalendarHref(
  * repeated key, which counts as unusable too.
  */
 export function readCalendarParams(params, defaultMonth) {
-  const view = params.view === "week" ? "week" : "month";
+  const view = params.view === "week" || params.view === "day" ? params.view : "month";
   const month = isRealYearMonth(params.month) ? params.month : defaultMonth;
   const week = isRealIsoDate(params.week) ? params.week : `${month}-01`;
-  return { view, month, week };
+  if (view !== "day") return { view, month, week };
+  const day = isRealIsoDate(params.day) ? params.day : `${month}-01`;
+  return { view, month, week, day };
 }

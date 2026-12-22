@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { EventChip } from "@/components/EventChip";
 import { useEditor } from "@/components/EditorProvider";
-import { compareByStartTime } from "@/lib/calendarEvents";
+import { DRAG_MIME, FALLBACK_COLOR } from "@/components/calendar/EventMark";
 import { worstSeverity } from "@/lib/conflicts";
 
-const DRAG_MIME = "application/x-calendar-event";
+// The same breakpoint as Tailwind's md, where cells start listing events.
+const isWide = () => window.matchMedia("(min-width: 768px)").matches;
 
 export function DayCell({
   date,
@@ -16,29 +17,25 @@ export function DayCell({
   categoriesById,
   dimmed,
   isToday,
+  selected,
+  onSelect,
   conflicts,
 }) {
-  const { openEvent, openNew, moveEvent, movedEvents } = useEditor();
+  const { openEvent, openQuick, moveEvent } = useEditor();
   const [dragOver, setDragOver] = useState(false);
   const [draggingId, setDraggingId] = useState(null);
 
-  // An event dropped a moment ago shows on its new days while the server
-  // saves the move. See moveEvent in EditorProvider.
-  let shownEvents = events;
-  if (movedEvents.size > 0) {
-    shownEvents = events.filter((e) => !movedEvents.has(e.id));
-    for (const moved of movedEvents.values()) {
-      if (moved.startDate <= iso && iso <= moved.endDate) shownEvents.push(moved);
-    }
-    shownEvents.sort(compareByStartTime);
-  }
-
   return (
     <div
-      // Marks the column ScrollTodayIntoView centers on a narrow screen.
       data-today={isToday ? "" : undefined}
+      onClick={(e) => {
+        // Events and the + button handle their own clicks.
+        if (e.target.closest("button")) return;
+        if (isWide()) openQuick({ date: iso, anchor: { x: e.clientX, y: e.clientY } });
+        else onSelect(iso);
+      }}
       onDragOver={(e) => {
-        // Only a dragged event pill carries our MIME type; ignore everything else.
+        // Only a dragged event carries our MIME type; ignore everything else.
         if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
@@ -56,70 +53,78 @@ export function DayCell({
         if (fromIso === iso) return;
         moveEvent(eventId, fromIso, iso);
       }}
-      className={`group flex min-h-0 flex-col overflow-hidden p-1 transition-[background-color,box-shadow] ${
-        dragOver
-          ? "bg-brand-primary/5 ring-2 ring-inset ring-brand-primary"
-          : dimmed
-            ? "bg-brand-ink/[0.03] hover:bg-brand-ink/[0.05]"
-            : "bg-background hover:bg-brand-ink/[0.02]"
-      } ${dimmed ? "text-brand-ink/30" : ""}`}
+      className={`group flex min-h-0 cursor-pointer flex-col overflow-hidden border-t border-paper-line px-0.5 pt-1 md:border-l md:px-1.5 ${
+        dragOver ? "bg-brand-primary/5 ring-2 ring-inset ring-brand-primary" : dimmed ? "md:bg-brand-ink/[0.02]" : ""
+      }`}
     >
-      <div className="mb-0.5 flex shrink-0 items-center justify-between">
-        <span
-          className={`tabular-figures inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-medium ${
+      <div className="flex shrink-0 items-center justify-center md:justify-between">
+        <button
+          type="button"
+          onClick={() => (isWide() ? openQuick({ date: iso }) : onSelect(iso))}
+          aria-label={`Show ${iso}`}
+          aria-pressed={selected}
+          className={`tabular-figures inline-flex h-8 min-w-8 items-center justify-center rounded-full text-base outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:h-6 md:min-w-6 md:text-xs md:font-medium ${
             isToday
-              ? "bg-brand-primary text-brand-primary-ink"
-              : dimmed
-                ? "text-brand-ink/40"
-                : "text-brand-ink/70"
+              ? "bg-brand-primary font-bold text-brand-primary-ink"
+              : `${selected ? "max-md:bg-brand-primary/10 max-md:font-bold" : ""} ${dimmed ? "text-brand-ink/50" : "text-brand-ink"}`
           }`}
         >
           {date.getUTCDate()}
-        </span>
+        </button>
         <button
           type="button"
-          onClick={() => openNew(iso)}
+          onClick={() => openQuick({ date: iso })}
           aria-label={`Add event on ${iso}`}
           title="Add event on this day"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-[15px] leading-none text-brand-ink/0 transition-colors group-hover:text-brand-ink/60 hover:!text-brand-primary focus-visible:!text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 pointer-coarse:text-brand-ink/60 pointer-coarse:active:text-brand-primary"
+          className="hidden h-6 w-6 items-center justify-center rounded-md text-base leading-none text-brand-ink/0 group-hover:text-brand-ink/60 hover:bg-brand-ink/5 focus-visible:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 md:inline-flex pointer-coarse:text-brand-ink/50"
         >
           +
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+
+      {/* Phone: one dot per event. The list under the grid carries the names. */}
+      <div aria-hidden className="mt-0.5 flex h-1.5 justify-center gap-0.5 md:hidden">
+        {events.slice(0, 4).map((event) => (
+          <span
+            key={event.id}
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: categoriesById.get(event.category)?.color ?? FALLBACK_COLOR }}
+          />
+        ))}
+      </div>
+
+      <div className="-mx-1.5 hidden min-h-0 flex-1 basis-0 flex-col gap-px overflow-y-auto px-1.5 md:flex">
         {markers.map((marker) => (
           <div
             key={marker.id}
-            className="truncate rounded-xs border border-dashed border-brand-ink/40 px-1.5 py-0.5 text-[11px] italic text-brand-ink/75"
+            className="truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-5 text-brand-ink/80"
             title={marker.label}
           >
             {marker.label}
           </div>
         ))}
-        {shownEvents.map((event) => (
+        {events.map((event) => (
           <div
             key={event.id}
             draggable
             onDragStart={(e) => {
               e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData(
-                DRAG_MIME,
-                JSON.stringify({ eventId: event.id, fromIso: iso }),
-              );
+              e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ eventId: event.id, fromIso: iso }));
               setDraggingId(event.id);
             }}
             onDragEnd={() => setDraggingId(null)}
-            className={`cursor-grab rounded-xs transition-[box-shadow,transform] duration-150 active:cursor-grabbing ${
-              draggingId === event.id ? "scale-[1.03] shadow-[var(--shadow-lifted)]" : ""
+            className={`shrink-0 cursor-grab rounded-md active:cursor-grabbing ${
+              draggingId === event.id ? "shadow-[var(--shadow-lifted)]" : ""
             }`}
           >
             <button
               type="button"
               onClick={() => openEvent(event.id)}
-              className="block w-full rounded-xs text-left transition-[filter] duration-150 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+              className="block w-full rounded-md text-left hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <EventChip
                 event={event}
+                iso={iso}
                 severity={worstSeverity(conflicts.get(event.id))}
                 category={categoriesById.get(event.category)}
               />

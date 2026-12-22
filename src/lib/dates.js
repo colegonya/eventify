@@ -106,6 +106,14 @@ export function weekLabel(iso) {
   return `${sMonth} ${sDay} - ${eDay}, ${eYear}`;
 }
 
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Friday, December 18" */
+export function dayLabel(iso) {
+  const date = parseISODate(iso);
+  return `${WEEKDAY_NAMES[date.getUTCDay()]}, ${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
+}
+
 export function isSameMonth(date, yearMonth) {
   const { year, month } = parseYearMonth(yearMonth);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1;
