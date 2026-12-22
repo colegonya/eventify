@@ -11,7 +11,9 @@ import { DELETED_ROW_FIELD } from "@/lib/rowDiff";
 // Remove button, which takes it out of the form entirely. A row that's still
 // in the form with its name cleared is an officer mid-retype, so a record
 // that already exists is refused rather than dropped. A brand-new row that was
-// never filled in is just an unused "add" row, and is skipped.
+// never filled in is just an unused "add" row, and is skipped. One that's
+// partly filled in is refused too: skipping it would answer "Saved" and lose
+// what was typed.
 
 const tooMany = (what) => fail(`That's more ${what} than one list can hold (${LIMITS.rows}).`);
 
@@ -53,6 +55,9 @@ export function parseContactsForm(formData, semesterId, existingIds) {
         return fail("A contact's name or role can't be blank. Use Remove to delete a contact.", {
           contactPosition: "blank",
         });
+      }
+      if (orgs[i] || phones[i] || meetingDates[i] || notes[i]) {
+        return fail("Add a name or role to save the new contact.", { contactPosition: "missing" });
       }
       continue;
     }
@@ -138,6 +143,7 @@ export function parseMarkersForm(formData, semesterId, existingIds) {
       if (existingIds.has(id)) {
         return fail("A marker needs both a date and a label. Use Remove to delete a marker.");
       }
+      if (date || label) return fail(`Add a ${date ? "label" : "date"} to save the new marker.`);
       continue;
     }
     if (!isRealIsoDate(date)) return fail(`The date for "${label}" isn't a real date.`);

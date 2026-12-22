@@ -20,14 +20,15 @@ import { shiftEvent } from "@/lib/calendarEvents";
 import { daysBetween } from "@/lib/dates";
 import { getEditorSupportingDataAction, moveEventAction } from "@/lib/actions";
 import { useModalDialog } from "@/components/useModalDialog";
+import { primaryButton, secondaryButton } from "@/components/ui";
 import { QuickAdd } from "@/components/calendar/QuickAdd";
 
 function EventFormSkeleton() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5 rounded-2xl bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7">
-      <div className="h-6 w-40 animate-pulse rounded-sm bg-brand-ink/10" />
-      <div className="h-24 w-full animate-pulse rounded-sm bg-brand-ink/10" />
-      <div className="h-40 w-full animate-pulse rounded-sm bg-brand-ink/10" />
+      <div className="h-6 w-40 animate-pulse rounded-lg bg-brand-ink/10" />
+      <div className="h-24 w-full animate-pulse rounded-lg bg-brand-ink/10" />
+      <div className="h-40 w-full animate-pulse rounded-lg bg-brand-ink/10" />
     </div>
   );
 }
@@ -59,14 +60,14 @@ function EditorLoadError({ onRetry, onClose }) {
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-sm bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+          className={primaryButton}
         >
           Try again
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+          className={secondaryButton}
         >
           Close
         </button>
@@ -252,7 +253,8 @@ export function EditorProvider({
         addPendingMove({ eventId, deltaDays: daysBetween(fromIso, toIso) });
         let result = null;
         try {
-          result = await moveEventAction(semesterId, eventId, fromIso, toIso);
+          const owner = events.find((e) => e.id === eventId)?.semesterId ?? semesterId;
+          result = await moveEventAction(owner, eventId, fromIso, toIso);
         } catch {
           // Reported below, same as a refusal.
         }
@@ -265,18 +267,23 @@ export function EditorProvider({
         }
       });
     },
-    [semesterId, addPendingMove],
+    [events, semesterId, addPendingMove],
   );
+
+  // An event that runs over from the semester before or after is saved back to
+  // its own semester, and doesn't count toward this one's budget.
+  const editorSemesterId = editingEvent?.semesterId ?? semesterId;
+  const visiting = editorSemesterId !== semesterId;
 
   // Budget for the form's live headroom preview, excluding the event being
   // edited so its own spend isn't double-counted.
   const otherEventsExpectedCents = useMemo(() => {
-    const budget = computeSemesterBudget(events, categoriesById);
+    const budget = computeSemesterBudget(events.filter((e) => e.semesterId === semesterId), categoriesById);
     const thisContribution = editingEvent
       ? budget.perEvent.get(editingEvent.id)?.expectedContributionCents ?? 0
       : 0;
     return budget.expectedSpendCents - thisContribution + (editorData?.equipmentExpectedCents ?? 0);
-  }, [events, categoriesById, editingEvent, editorData]);
+  }, [events, categoriesById, editingEvent, editorData, semesterId]);
 
   const value = useMemo(
     () => ({ openEvent, openNew, openQuick, close, moveEvent, movedEvents }),
@@ -314,13 +321,14 @@ export function EditorProvider({
             {editorData ? (
               <EventForm
                 key={eventId ?? "new"}
-                semesterId={semesterId}
+                semesterId={editorSemesterId}
                 chapterName={chapterName}
                 event={editingEvent}
                 draft={editingEvent ? null : draft}
                 defaultDate={date ?? `${month}-01`}
                 maxBudgetCents={maxBudgetCents}
                 otherEventsExpectedCents={otherEventsExpectedCents}
+                showBudgetTotal={!visiting}
                 categories={categories}
                 categorySpendStats={editorData.categorySpendStats}
                 drinkPresets={editorData.drinkPresets}

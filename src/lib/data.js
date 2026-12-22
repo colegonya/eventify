@@ -347,6 +347,15 @@ export async function getCalendarGridData(semesterId) {
   };
 }
 
+/** Several semesters' events in one request. */
+export async function getEventsForSemesters(semesterIds) {
+  if (semesterIds.length === 0) return [];
+  await ensureMigrated();
+  const pipeline = kv.pipeline();
+  for (const id of semesterIds) pipeline.hgetall(KEYS.events(id));
+  return (await pipeline.exec()).flatMap(hashValues);
+}
+
 // The event editor's supporting data: drink presets/groups for the drink
 // calculator and every semester's event history for categorySpendStats (the
 // "typically runs $X" hint). `semesterIds` is every known semester, used to

@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { Redis } from "@upstash/redis";
 import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -40,21 +41,9 @@ export function serverActionId(exportedName) {
   return entry[0];
 }
 
-/**
- * Runs axe on the current page and attaches the violations to the report.
- * Report-only for now: the audit found contrast failures that would make this
- * red today. It becomes a hard gate once those are fixed.
- */
-export async function recordAccessibility(page, testInfo, label) {
+/** Fails, naming each element at fault, if axe finds anything on the page. */
+export async function expectAccessible(page, label) {
   const { violations } = await new AxeBuilder({ page }).analyze();
-  await testInfo.attach(`axe-${label}.json`, {
-    body: JSON.stringify(violations, null, 2),
-    contentType: "application/json",
-  });
-  testInfo.annotations.push({
-    type: "axe",
-    description: `${label}: ${violations.length} rule(s) violated${
-      violations.length ? ` (${violations.map((v) => v.id).join(", ")})` : ""
-    }`,
-  });
+  const problems = violations.flatMap((v) => v.nodes.map((node) => `${v.id}: ${node.html.slice(0, 160)}`));
+  expect(problems, `accessibility of ${label}`).toEqual([]);
 }

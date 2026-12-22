@@ -1,6 +1,6 @@
 import { getCategories } from "@/lib/data";
 import { requireSemesters } from "@/lib/setup";
-import { Masthead } from "@/components/Masthead";
+import { Page } from "@/components/Page";
 import { CategoriesEditor } from "@/components/CategoriesEditor";
 
 export default async function CategoriesPage() {
@@ -8,9 +8,8 @@ export default async function CategoriesPage() {
   const categories = await getCategories();
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <Masthead>Categories</Masthead>
+    <Page title="Categories" narrow>
       <CategoriesEditor categories={categories} />
-    </div>
+    </Page>
   );
 }

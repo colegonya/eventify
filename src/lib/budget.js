@@ -182,12 +182,13 @@ export function computeSemesterBudget(
   };
 }
 
-export function alertMessage(alert) {
+/** `period` is what this organization calls a term: "Semester", "Quarter". */
+export function alertMessage(alert, period = "Semester") {
   switch (alert.type) {
     case "cap-expected":
-      return "Semester Expected Spend has gone over the max budget.";
+      return `${period} expected spend has gone over the max budget.`;
     case "cap-actual":
-      return "Semester Actual Spend has hit 90% of the max budget.";
+      return `${period} actual spend has hit 90% of the max budget.`;
     case "over-budget":
       return `"${alert.eventName}" has spent more than its expected budget.`;
     case "missing-expected":
@@ -291,10 +292,17 @@ export function computeCategorySpendStats(
   return stats;
 }
 
+/** A slice's share as text. A real amount never reads as 0%. */
+export function sharePct(pct) {
+  return pct > 0 && pct < 0.5 ? "<1%" : `${Math.round(pct)}%`;
+}
+
 export function centsToDisplay(cents) {
-  const dollars = cents / 100;
+  // Rounded first, so a co-host's share of -0.3 cents isn't shown as "-$0.00".
+  // One fixed locale, so the server and every browser print the same text.
+  const dollars = Math.round(cents) / 100;
   const sign = dollars < 0 ? "-" : "";
-  return `${sign}$${Math.abs(dollars).toLocaleString(undefined, {
+  return `${sign}$${Math.abs(dollars).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

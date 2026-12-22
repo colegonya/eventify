@@ -5,7 +5,7 @@ import { requireSemesters } from "@/lib/setup";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
 import { resolveSemester } from "@/lib/semesters";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
-import { Masthead } from "@/components/Masthead";
+import { Page } from "@/components/Page";
 import { SemesterNotesEditor } from "@/components/SemesterNotesEditor";
 import NotesLoading from "./loading";
 
@@ -36,17 +36,18 @@ async function NotesContent({ params }) {
   const notes = await loadNotes(semester.id);
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-1">
-        <Masthead>Notes</Masthead>
-        <SemesterSwitcher
-          semesters={semesters}
-          selectedId={semester.id}
-          basePath="/notes"
-          periodLower={words.periodLower}
-          periodPluralLower={words.periodPluralLower}
-        />
-      </div>
+    <Page
+      title="Notes"
+      actions={
+          <SemesterSwitcher
+            semesters={semesters}
+            selectedId={semester.id}
+            basePath="/notes"
+            periodLower={words.periodLower}
+            periodPluralLower={words.periodPluralLower}
+          />
+      }
+    >
       <SemesterNotesEditor
         key={semester.id}
         semesterId={semester.id}
@@ -54,6 +55,6 @@ async function NotesContent({ params }) {
         notes={notes}
         periodLower={words.periodLower}
       />
-    </div>
+    </Page>
   );
 }

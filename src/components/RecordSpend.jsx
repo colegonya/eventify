@@ -2,9 +2,9 @@
 
 import { useId, useState, useTransition } from "react";
 import { recordSpendAction } from "@/lib/actions";
+import { field, primaryButton, quietButton, textButton } from "@/components/ui";
 
-const inputClass =
-  "tabular-figures rounded-sm border border-brand-ink/20 bg-background px-2 py-1 text-sm text-brand-ink outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+const inputClass = `tabular-figures ${field}`;
 
 /**
  * Quick entry on a budget row: add a payment or change the expected amount
@@ -39,7 +39,7 @@ export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isS
 
   if (!open) {
     return (
-      <div className="mt-1 flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => {
@@ -47,12 +47,12 @@ export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isS
             setSaved(false);
           }}
           aria-label={`Record spend for ${eventName}`}
-          className="py-1 font-medium text-brand-primary hover:underline"
+          className={textButton}
         >
           + Record spend
         </button>
         {saved && (
-          <span role="status" className="font-medium text-green-800">
+          <span role="status" className="text-sm font-medium text-green-800">
             ✓ Saved
           </span>
         )}
@@ -90,7 +90,7 @@ export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isS
       <button
         type="submit"
         disabled={isPending}
-        className="rounded-sm bg-brand-primary px-3 py-1.5 font-semibold text-white disabled:opacity-60"
+        className={primaryButton}
       >
         {isPending ? "Saving…" : "Save"}
       </button>
@@ -100,7 +100,7 @@ export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isS
           setOpen(false);
           setError("");
         }}
-        className="px-2 py-1.5 hover:underline"
+        className={quietButton}
       >
         Cancel
       </button>

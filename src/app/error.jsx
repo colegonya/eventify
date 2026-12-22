@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { primaryButton, secondaryButton } from "@/components/ui";
 
 // Never shows error.message. In production Next.js replaces it with a generic
 // sentence anyway, and in development it can be a raw stack or a minified
@@ -23,13 +24,13 @@ export default function Error({ error, reset }) {
       <div className="mt-2 flex items-center gap-3">
         <button
           onClick={reset}
-          className="rounded-sm bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+          className={primaryButton}
         >
           Try again
         </button>
         <Link
           href="/calendar"
-          className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+          className={secondaryButton}
         >
           Back to calendar
         </Link>

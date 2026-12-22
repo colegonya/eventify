@@ -39,7 +39,7 @@ export function SemesterSwitcher({
           (go ?? router.push)(`${basePath}?semester=${id}`);
         });
       }}
-      className="rounded-sm border border-brand-ink/25 bg-background px-3 py-1.5 text-sm font-medium text-brand-ink outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+      className="h-9 max-w-full min-w-0 rounded-lg border border-paper-line bg-background px-3 text-sm font-medium text-ellipsis text-brand-ink outline-none transition-colors hover:bg-brand-ink/5 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 max-sm:w-full sm:max-w-56"
     >
       {semesters.map((s) => (
         <option key={s.id} value={s.id}>

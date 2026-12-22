@@ -57,6 +57,9 @@ export function parseDrinkGroupsForm(formData, stored) {
         if (existingItemIds.has(itemId)) {
           return fail("A drink item needs a name. Use Remove to delete an item.");
         }
+        if (String(formData.get(`item::${groupId}::${itemId}::price`) ?? "").trim()) {
+          return fail("Add a name to save the new drink item.");
+        }
         continue;
       }
       if (!liveGroupIds.has(groupId)) {

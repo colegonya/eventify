@@ -7,11 +7,9 @@ import { useDebouncedAutosave } from "@/components/useDebouncedAutosave";
 import { markerRows } from "@/lib/forms/rowKeys";
 import { AutosaveStatus } from "@/components/AutosaveStatus";
 import { useModalDialog } from "@/components/useModalDialog";
+import { field, iconButton, removeButton, secondaryButton } from "@/components/ui";
 
 let nextRowKey = 0;
-
-const inputClass =
-  "rounded-sm border border-brand-ink/20 bg-background px-2 py-1.5 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
 
 function MarkersEditor({ semesterId, markers, onClose }) {
   // Sorted once, at mount. Re-sorting as someone types a date would move the
@@ -41,42 +39,38 @@ function MarkersEditor({ semesterId, markers, onClose }) {
       ref={formRef}
       onSubmit={(e) => e.preventDefault()}
       onChange={scheduleSave}
-      className="mx-auto flex max-w-lg flex-col gap-5 rounded-lg border border-paper-line bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7"
+      className="flex min-h-full flex-col gap-4 rounded-t-2xl bg-background px-4 pb-6 shadow-[var(--shadow-overlay)] md:min-h-0 md:rounded-2xl md:px-6"
     >
       <input type="hidden" name="semesterId" value={semesterId} />
 
-      <div className="flex items-center justify-between border-b border-paper-line pb-4">
-        <h2 id="markers-editor-title" className="text-xl font-bold tracking-tight text-brand-ink">
+      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 rounded-t-2xl border-b border-paper-line bg-background px-4 py-3 md:-mx-6 md:px-6">
+        <button type="button" onClick={onClose} aria-label="Close" className={`-ml-2 ${iconButton}`}>
+          ✕
+        </button>
+        <h2 id="markers-editor-title" className="text-base font-semibold text-brand-ink">
           Calendar markers
         </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-sm text-brand-ink/75 transition-colors hover:text-brand-primary hover:underline"
-        >
-          Close ✕
-        </button>
       </div>
 
-      <p className="-mt-2 text-sm text-brand-ink/75">
+      <p className="text-sm text-brand-ink/75">
         Dates worth planning around that aren&apos;t events of your own: a rivalry
         game, finals week, move-in day. They show on the calendar and carry no
         budget.
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-brand-ink/60">Nothing marked this term yet.</p>
+        <p className="text-sm text-brand-ink/75">Nothing marked this term yet.</p>
       ) : (
         <div className="flex flex-col divide-y divide-paper-line">
           {rows.map((row) => (
-            <div key={row.key} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
+            <div key={row.key} className="flex items-center gap-1.5 py-2">
               <input type="hidden" name="markerId" value={row.id} />
               <input
                 type="date"
                 name="markerDate"
                 defaultValue={row.date}
                 aria-label="Marker date"
-                className={`${inputClass} w-40 shrink-0`}
+                className={`${field} w-36 shrink-0 sm:w-40`}
               />
               <input
                 type="text"
@@ -84,30 +78,26 @@ function MarkersEditor({ semesterId, markers, onClose }) {
                 defaultValue={row.label}
                 aria-label="Marker label"
                 placeholder="e.g. Homecoming"
-                className={`${inputClass} flex-1`}
+                className={`${field} flex-1`}
               />
               <button
                 type="button"
                 onClick={() => removeRow(row.key)}
-                className="shrink-0 text-sm text-brand-ink/75 transition-colors hover:text-brand-primary"
+                aria-label={`Remove ${row.label || "marker"}`}
+                title="Remove"
+                className={removeButton}
               >
-                Remove
+                ✕
               </button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-paper-line pt-4">
-        <button
-          type="button"
-          onClick={addRow}
-          className="text-sm font-medium text-brand-primary transition-colors hover:underline"
-        >
-          + Add marker
-        </button>
-        <AutosaveStatus {...status} />
-      </div>
+      <button type="button" onClick={addRow} className={`self-start ${secondaryButton}`}>
+        + Add marker
+      </button>
+      <AutosaveStatus {...status} />
     </form>
   );
 }
@@ -127,14 +117,14 @@ export function MarkersDialog({ semesterId, markers }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-lg py-1.5 text-[13px] text-brand-ink hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+        className="flex items-center gap-1.5 -mx-2 rounded-lg px-2 py-1.5 text-[13px] text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
       >
         Markers
       </button>
 
       {open && (
         <div
-          className="animate-scrim-in fixed inset-0 z-50 overflow-y-auto bg-brand-ink/40 p-4 backdrop-blur-sm"
+          className="animate-scrim-in fixed inset-0 z-50 overflow-y-auto bg-brand-ink/40 pt-3 md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
@@ -145,7 +135,7 @@ export function MarkersDialog({ semesterId, markers }) {
             aria-modal="true"
             aria-labelledby="markers-editor-title"
             tabIndex={-1}
-            className="animate-panel-in mx-auto my-8 w-full max-w-lg outline-none"
+            className="animate-panel-in mx-auto min-h-full w-full max-w-lg outline-none md:my-6 md:min-h-0"
           >
             <MarkersEditor semesterId={semesterId} markers={markers} onClose={close} />
           </div>

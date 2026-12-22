@@ -13,10 +13,10 @@ import { useModalDialog } from "@/components/useModalDialog";
 
 function EquipmentFormSkeleton() {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7">
-      <div className="h-6 w-40 animate-pulse rounded-sm bg-brand-ink/10" />
-      <div className="h-24 w-full animate-pulse rounded-sm bg-brand-ink/10" />
-      <div className="h-24 w-full animate-pulse rounded-sm bg-brand-ink/10" />
+    <div className="flex flex-col gap-5 rounded-2xl bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7">
+      <div className="h-6 w-40 animate-pulse rounded-lg bg-brand-ink/10" />
+      <div className="h-24 w-full animate-pulse rounded-lg bg-brand-ink/10" />
+      <div className="h-24 w-full animate-pulse rounded-lg bg-brand-ink/10" />
     </div>
   );
 }
@@ -99,7 +99,7 @@ export function EquipmentEditorProvider({
       {children}
       {open && (
         <div
-          className="animate-scrim-in fixed inset-0 z-50 overflow-y-auto bg-brand-ink/40 p-4 backdrop-blur-sm"
+          className="animate-scrim-in fixed inset-0 z-50 overflow-y-auto bg-brand-ink/40 pt-3 md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
@@ -110,7 +110,7 @@ export function EquipmentEditorProvider({
             aria-modal="true"
             aria-labelledby="equipment-editor-title"
             tabIndex={-1}
-            className="animate-panel-in mx-auto my-8 w-full max-w-2xl outline-none"
+            className="animate-panel-in mx-auto min-h-full w-full max-w-2xl outline-none md:my-6 md:min-h-0"
           >
             <EquipmentForm
               key={itemId ?? "new"}

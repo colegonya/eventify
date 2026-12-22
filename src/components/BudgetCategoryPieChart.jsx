@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { centsToDisplay } from "@/lib/budget";
+import { centsToDisplay, sharePct } from "@/lib/budget";
+import { panel } from "@/components/ui";
 
-const SIZE = 680;
+const SIZE = 280;
 const CENTER = SIZE / 2;
 const RING_RADIUS = 120;
 const BAND_WIDTH = 34;
@@ -13,11 +14,6 @@ const CORNER_RADIUS = 8;
 const GAP_DEG = 4;
 const INNER_GAP_DEG = 1.5;
 const MIN_VISUAL_DEG = 14;
-const ELBOW = 22;
-const EXTEND = 46;
-const LABEL_OVERLAP_Y = 30;
-const LABEL_PUSH_STEP = 26;
-const LABEL_MAX_PUSH_ITER = 6;
 
 // Math.cos/sin can return a last-bit-different result between the server's
 // V8 and the browser's V8 for the same input, which is enough to make the
@@ -71,11 +67,10 @@ function describeRoundedSegment(startDeg, endDeg) {
   ].join(" ");
 }
 
-// spendLabel names the figure the chart splits up ("expected spend", "actual
-// spend"), lowercase so it reads mid-sentence in the legend. paired means the
-// chart shares its row with another from lg up, so the legend moves under the
-// donut there instead of beside it.
-export function BudgetCategoryPieChart({ slices, totalCents, spendLabel, paired = false }) {
+// A donut and its legend. The legend carries every figure, so nothing hides
+// behind a hover, which a phone doesn't have. spendLabel names what the chart
+// splits up ("expected spend"), lowercase so it reads mid-sentence.
+export function BudgetCategoryPieChart({ slices, totalCents, spendLabel }) {
   const [activeIndex, setActiveIndex] = useState(null);
 
   if (slices.length === 0 || totalCents <= 0) {
@@ -84,8 +79,8 @@ export function BudgetCategoryPieChart({ slices, totalCents, spendLabel, paired 
 
   // Tiny slices get a floor angle so their rounded ends don't collapse into a
   // dot once a gap is trimmed off each side; larger slices absorb the
-  // difference via the renormalization below. Percentage labels stay accurate
-  // to the real value regardless of this visual floor.
+  // difference via the renormalization below. The legend's
+  // figures are the real ones regardless of this visual floor.
   const rawSweeps = slices.map((slice) => (slice.amountCents / totalCents) * 360);
   const visualSweeps =
     slices.length > 1 ? rawSweeps.map((sweep) => Math.max(sweep, MIN_VISUAL_DEG)) : rawSweeps;
@@ -100,121 +95,63 @@ export function BudgetCategoryPieChart({ slices, totalCents, spendLabel, paired 
   });
 
   const n = rawArcs.length;
-  const withGaps = rawArcs.map((arc, i) => {
+  const arcs = rawArcs.map((arc, i) => {
     const prev = rawArcs[(i - 1 + n) % n];
     const next = rawArcs[(i + 1) % n];
     const startGap = n > 1 ? (arc.groupId && arc.groupId === prev.groupId ? INNER_GAP_DEG : GAP_DEG) : 0;
     const endGap = n > 1 ? (arc.groupId && arc.groupId === next.groupId ? INNER_GAP_DEG : GAP_DEG) : 0;
     const drawStart = arc.startAngle + startGap / 2;
     const drawEnd = Math.max(arc.endAngle - endGap / 2, drawStart + 0.001);
-    const dirRight = pointAt(arc.midAngle, OUTER_RADIUS + ELBOW).x >= CENTER;
-    return { ...arc, drawStart, drawEnd, dirRight };
+    return { ...arc, drawStart, drawEnd };
   });
 
-  // Small slices tend to cluster near the top seam, where they'd otherwise
-  // stack labels on top of each other. Push a label's leader line further out
-  // (in angular order, so wrap-around near the top is checked too) until it
-  // clears every label already placed on the same side.
-  const placedY = { left: [], right: [] };
-  const arcs = withGaps.map((arc) => {
-    const side = arc.dirRight ? "right" : "left";
-    let push = 0;
-    let elbowPoint = pointAt(arc.midAngle, OUTER_RADIUS + ELBOW);
-    let labelEnd = { x: elbowPoint.x + (arc.dirRight ? EXTEND : -EXTEND), y: elbowPoint.y };
-    for (let iter = 0; iter < LABEL_MAX_PUSH_ITER; iter++) {
-      const collides = placedY[side].some((y) => Math.abs(y - labelEnd.y) < LABEL_OVERLAP_Y);
-      if (!collides) break;
-      push += LABEL_PUSH_STEP;
-      elbowPoint = pointAt(arc.midAngle, OUTER_RADIUS + ELBOW + push);
-      labelEnd = { x: elbowPoint.x + (arc.dirRight ? EXTEND : -EXTEND), y: elbowPoint.y };
-    }
-    placedY[side].push(labelEnd.y);
-    return {
-      ...arc,
-      leaderStart: pointAt(arc.midAngle, OUTER_RADIUS),
-      elbowPoint,
-      labelEnd,
-    };
-  });
-
-  const active = activeIndex !== null ? arcs[activeIndex] : null;
+  const dimmed = (i) => activeIndex !== null && activeIndex !== i;
+  const title = `${spendLabel.charAt(0).toUpperCase()}${spendLabel.slice(1)} by category`;
 
   return (
-    <div
-      className={`flex flex-col items-center gap-4 rounded-md border border-paper-line p-5 shadow-[var(--shadow-resting)] sm:flex-row sm:items-stretch sm:justify-center ${
-        paired ? "lg:flex-col lg:items-center" : ""
-      }`}
-    >
+    <section className={`flex flex-col items-center gap-x-8 gap-y-4 p-4 sm:flex-row ${panel}`}>
       <svg
+        role="img"
+        aria-label={title}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="aspect-square w-full max-w-[510px] shrink-0"
+        className="aspect-square w-full max-w-52 shrink-0"
       >
         {arcs.map((arc, i) => (
-          <g
-            key={arc.category}
+          <path
+            key={i}
+            d={describeRoundedSegment(arc.drawStart, arc.drawEnd)}
+            fill={arc.color}
+            // A pale category still needs an edge against the white panel.
+            stroke="rgba(28, 28, 26, 0.12)"
             onMouseEnter={() => setActiveIndex(i)}
             onMouseLeave={() => setActiveIndex(null)}
-            onClick={() => setActiveIndex(activeIndex === i ? null : i)}
-            className="cursor-pointer"
-          >
-            <path
-              d={describeRoundedSegment(arc.drawStart, arc.drawEnd)}
-              fill={arc.color}
-              opacity={activeIndex === null || activeIndex === i ? 1 : 0.35}
-              className="transition-opacity"
-            />
-            <path
-              d={`M ${arc.leaderStart.x} ${arc.leaderStart.y} L ${arc.elbowPoint.x} ${arc.elbowPoint.y} L ${arc.labelEnd.x} ${arc.labelEnd.y}`}
-              fill="none"
-              stroke="#94a3b8"
-              strokeWidth={1.5}
-              opacity={activeIndex === null || activeIndex === i ? 1 : 0.35}
-              className="transition-opacity"
-            />
-            <circle cx={arc.labelEnd.x} cy={arc.labelEnd.y} r={5} fill={arc.color} />
-            <text
-              x={arc.labelEnd.x + (arc.dirRight ? 10 : -10)}
-              y={arc.labelEnd.y}
-              textAnchor={arc.dirRight ? "start" : "end"}
-              dominantBaseline="middle"
-              className="text-[22px] font-semibold fill-brand-ink"
-            >
-              {Math.round(arc.pct)}%
-            </text>
-          </g>
+            opacity={dimmed(i) ? 0.3 : 1}
+            className="transition-opacity"
+          />
         ))}
       </svg>
 
-      <div className="flex min-w-[180px] flex-col gap-1 sm:justify-center">
-        {active ? (
-          <>
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: active.color }}
-              />
-              <span className="text-sm font-semibold text-brand-ink">{active.category}</span>
-            </div>
-            <div className="tabular-figures text-2xl font-bold text-brand-ink">
-              {centsToDisplay(active.amountCents)}
-            </div>
-            <div className="text-xs text-brand-ink/75">
-              {Math.round(active.pct)}% of {spendLabel}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="text-sm text-brand-ink/75">
-              {spendLabel.charAt(0).toUpperCase() + spendLabel.slice(1)} by category
-            </div>
-            <div className="tabular-figures text-2xl font-bold text-brand-ink">
-              {centsToDisplay(totalCents)}
-            </div>
-            <div className="text-xs text-brand-ink/75">Hover a slice for details</div>
-          </>
-        )}
+      <div className="flex w-full min-w-0 flex-1 flex-col">
+        <h3 className="text-xs text-brand-ink/75">{title}</h3>
+        <p className="tabular-figures text-2xl font-bold wrap-anywhere text-brand-ink">{centsToDisplay(totalCents)}</p>
+        <ul className="-mx-2 mt-2 max-w-md">
+          {slices.map((slice, i) => (
+            <li
+              key={i}
+              onMouseEnter={() => setActiveIndex(i)}
+              onMouseLeave={() => setActiveIndex(null)}
+              className={`flex items-center gap-2.5 rounded-md px-2 py-1 text-[13px] text-brand-ink transition ${
+                activeIndex === i ? "bg-brand-ink/5" : ""
+              } ${dimmed(i) ? "opacity-60" : ""}`}
+            >
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-brand-ink/15" style={{ background: slice.color }} />
+              <span className="min-w-0 flex-1 truncate" title={slice.category}>{slice.category}</span>
+              <span className="tabular-figures shrink-0">{centsToDisplay(slice.amountCents)}</span>
+              <span className="tabular-figures w-9 shrink-0 text-right text-brand-ink/75">{sharePct(slice.pct)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </section>
   );
 }

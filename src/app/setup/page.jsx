@@ -1,13 +1,9 @@
 import { redirect } from "next/navigation";
 import { ensureDefaults, getBrandingSettings } from "@/lib/data";
 import { completeSetupAction } from "@/lib/actions";
-import { Masthead } from "@/components/Masthead";
+import { errorBanner, field, hint, label as labelClass, panel, primaryButton } from "@/components/ui";
 import { BrowserTimeZoneInput } from "@/components/BrowserTimeZoneInput";
 import { SubmitButton } from "@/components/SubmitButton";
-
-const fieldClass =
-  "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
-const labelClass = "flex flex-col gap-1.5 text-xs font-medium text-brand-ink/75";
 
 const errorMessages = (words) => ({
   chapterName: `Give your ${words.orgLower} a name.`,
@@ -32,7 +28,7 @@ export default async function SetupPage({ searchParams }) {
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-5 p-6">
       <div>
-        <Masthead>Set up your calendar</Masthead>
+        <h2 className="text-xl font-semibold text-brand-ink">Set up your calendar</h2>
         <p className="mt-2 text-sm text-brand-ink/75">
           Two things to fill in and you&apos;re done. You can change all of it later
           from the Settings tab, and add more {words.periodPluralLower} as they go by.
@@ -42,7 +38,7 @@ export default async function SetupPage({ searchParams }) {
       {errorMessage && (
         <p
           role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+          className={errorBanner}
         >
           {errorMessage}
         </p>
@@ -58,9 +54,9 @@ export default async function SetupPage({ searchParams }) {
             placeholder="Alpha Beta"
             required
             autoFocus
-            className={fieldClass}
+            className={field}
           />
-          <span className="font-normal text-brand-ink/60">
+          <span className={hint}>
             Used throughout the app and on your calendar export.
           </span>
         </label>
@@ -71,18 +67,18 @@ export default async function SetupPage({ searchParams }) {
             name="label"
             placeholder="Fall 2026"
             required
-            className={fieldClass}
+            className={field}
           />
         </label>
 
         <div className="flex gap-3">
           <label className={`${labelClass} flex-1`}>
             First day
-            <input type="date" name="startDate" required className={fieldClass} />
+            <input type="date" name="startDate" required className={field} />
           </label>
           <label className={`${labelClass} flex-1`}>
             Last day
-            <input type="date" name="endDate" required className={fieldClass} />
+            <input type="date" name="endDate" required className={field} />
           </label>
         </div>
 
@@ -94,14 +90,14 @@ export default async function SetupPage({ searchParams }) {
             min="0"
             name="maxBudget"
             defaultValue="10000.00"
-            className={fieldClass}
+            className={field}
           />
-          <span className="font-normal text-brand-ink/60">
+          <span className={hint}>
             A rough number is fine. Everything you spend gets measured against it.
           </span>
         </label>
 
-        <label className="flex items-start gap-2.5 rounded-md border border-paper-line bg-brand-ink/[0.015] p-3 text-sm shadow-[var(--shadow-resting)]">
+        <label className={`flex items-start gap-2.5 p-4 text-sm transition-colors hover:bg-brand-ink/[0.02] ${panel}`}>
           <input
             type="checkbox"
             name="exampleData"
@@ -118,7 +114,7 @@ export default async function SetupPage({ searchParams }) {
 
         <SubmitButton
           pendingLabel="Setting up…"
-          className="rounded-sm bg-brand-primary px-4 py-2.5 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+          className={primaryButton}
         >
           Create {words.periodLower}
         </SubmitButton>

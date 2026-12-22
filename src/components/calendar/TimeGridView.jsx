@@ -23,7 +23,7 @@ function EventDetails({ event, category, severity, onClose }) {
       <button type="button" onClick={onClose} aria-label="Close details" className="-m-2 self-end rounded-md p-2 text-brand-ink/70 hover:bg-brand-ink/5">
         ✕
       </button>
-      <h3 className="text-xl font-semibold break-words text-brand-ink">{event.name}</h3>
+      <h3 className="text-xl font-semibold wrap-anywhere text-brand-ink">{event.name}</h3>
       <p className="-mt-2 text-sm text-brand-ink/70">
         {dayLabel(event.startDate)} · {formatTimeRange(event)}
       </p>
@@ -40,7 +40,7 @@ function EventDetails({ event, category, severity, onClose }) {
         {event.expectedSpendCents != null ? `${centsToDisplay(event.expectedSpendCents)} expected` : "No expected spend yet"}
         <span className="block text-brand-ink/70">{centsToDisplay(spent)} spent so far</span>
       </p>
-      {event.notes && <p className="text-sm whitespace-pre-wrap text-brand-ink">{event.notes}</p>}
+      {event.notes && <p className="text-sm wrap-anywhere whitespace-pre-wrap text-brand-ink">{event.notes}</p>}
       <button
         type="button"
         onClick={() => openEvent(event.id)}
@@ -228,9 +228,9 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                     }}
                     className="event-hover absolute flex flex-col items-start justify-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
                   >
-                    <span className="flex items-start gap-1 font-semibold">
+                    <span className="flex max-w-full items-start gap-1 font-semibold">
                       <ConflictIcon severity={severity} color={event.status === "tentative" ? undefined : style.color} />
-                      <span className="break-words">{event.name}</span>
+                      <span className="min-w-0 wrap-anywhere">{event.name}</span>
                     </span>
                     <span className="mt-0.5 text-[11px]">{formatTimeRange(event)}</span>
                   </button>

@@ -1,5 +1,6 @@
-import { getCalendarGridData, getBrandingSettings } from "@/lib/data";
+import { getBrandingSettings, getCalendarGridData, getEventsForSemesters } from "@/lib/data";
 import { requireSemesters } from "@/lib/setup";
+import { neighborSemesters, visitingEvents } from "@/lib/calendarEvents";
 import { computeConflicts } from "@/lib/conflicts";
 import { computeSemesterBudget } from "@/lib/budget";
 import { equipmentItemsForSemester } from "@/lib/equipment";
@@ -41,15 +42,19 @@ export default async function CalendarPage({
   // otherwise make lazily once the editor is opened client-side.
   const mightOpenEditorOnLoad = Boolean(params.event) || params.new !== undefined;
 
-  const [{ events, markers, categories, equipmentItems }, { chapterName, words }, initialEditorData] =
+  const [{ events: ownEvents, markers, categories, equipmentItems }, neighborEvents, { chapterName, words }, initialEditorData] =
     await Promise.all([
       loadGrid(semester.id),
+      getEventsForSemesters(neighborSemesters(semesters, semester).map((s) => s.id)),
       getBrandingSettings(),
       mightOpenEditorOnLoad ? getEditorSupportingDataAction(semester.id) : Promise.resolve(null),
     ]);
+  // Shown on the calendar, but each still belongs to its own semester: its
+  // budget, and where an edit is saved.
+  const events = [...ownEvents, ...visitingEvents(neighborEvents, semester, semesters)];
   const conflicts = computeConflicts(events, chapterName);
   const plannedCents = computeSemesterBudget(
-    events,
+    ownEvents,
     new Map(categories.map((c) => [c.id, c])),
     equipmentItemsForSemester(equipmentItems, semester.id),
   ).expectedSpendCents;

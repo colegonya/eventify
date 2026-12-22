@@ -26,7 +26,7 @@ const contact = (id, position, extra = {}) => ({
 
 describe("parseContactsForm", () => {
   it("keeps filled rows and skips a brand-new row that was never filled in", () => {
-    const result = parseContactsForm(rows([contact("c1", "Social Chair"), contact("new", "")]), "fall", new Set(["c1"]));
+    const result = parseContactsForm(rows([contact("c1", "Social Chair"), contact("new", "", { contactOrg: "" })]), "fall", new Set(["c1"]));
     expect(result.ok).toBe(true);
     expect(result.data).toEqual([
       { id: "c1", semesterId: "fall", org: "Kappa", position: "Social Chair", status: "Reached Out", phone: "", meetingDate: null, notes: "" },
@@ -39,6 +39,11 @@ describe("parseContactsForm", () => {
     const result = parseContactsForm(rows([contact("c1", "")]), "fall", new Set(["c1"]));
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/can't be blank. Use Remove/);
+  });
+
+  it("says what a half-filled new contact is missing, instead of reporting it saved", () => {
+    const result = parseContactsForm(rows([contact("new", "")]), "fall", new Set());
+    expect(result.error).toBe("Add a name or role to save the new contact.");
   });
 
   it("refuses an unknown status and a date that isn't real", () => {
@@ -85,8 +90,10 @@ describe("parseMarkersForm", () => {
     ]);
   });
 
-  it("skips a half-filled new row but refuses to drop a saved marker", () => {
-    expect(parseMarkersForm(rows([marker("new", "", "Finals")]), "fall", new Set()).data).toEqual([]);
+  it("skips an empty new row, and refuses one that's half filled or a saved marker that was cleared", () => {
+    expect(parseMarkersForm(rows([marker("new", "", "")]), "fall", new Set()).data).toEqual([]);
+    expect(parseMarkersForm(rows([marker("new", "", "Finals")]), "fall", new Set()).error).toBe("Add a date to save the new marker.");
+    expect(parseMarkersForm(rows([marker("new", "2026-12-14", "")]), "fall", new Set()).error).toBe("Add a label to save the new marker.");
     expect(parseMarkersForm(rows([marker("m1", "", "Finals")]), "fall", new Set(["m1"])).ok).toBe(false);
   });
 

@@ -23,10 +23,10 @@ export function FilterProvider({ children }) {
 export function CategoryList({ categories }) {
   const { hidden, toggle } = useCategoryFilter();
   return (
-    <fieldset className="flex min-w-0 flex-col">
+    <fieldset className="flex w-full min-w-0 flex-col">
       <legend className="mb-1 text-[13px] font-semibold text-brand-ink">Categories</legend>
       {categories.map((category) => (
-        <label key={category.id} className="flex min-h-7 cursor-pointer items-center gap-2.5 text-[13px] text-brand-ink">
+        <label key={category.id} title={category.label} className="flex min-h-7 cursor-pointer items-center gap-2.5 text-[13px] text-brand-ink">
           <input
             type="checkbox"
             checked={!hidden.has(category.id)}
@@ -34,7 +34,7 @@ export function CategoryList({ categories }) {
             className="h-4 w-4 shrink-0"
             style={{ accentColor: category.color }}
           />
-          <span className="truncate">{category.label}</span>
+          <span className="min-w-0 truncate">{category.label}</span>
         </label>
       ))}
       <p className="mt-2 text-xs leading-relaxed text-brand-ink/70">

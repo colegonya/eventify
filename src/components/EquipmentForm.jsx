@@ -5,6 +5,7 @@ import { saveEquipmentAction, deleteEquipmentAction } from "@/lib/actions";
 import { centsToDisplay, pctOfCap } from "@/lib/budget";
 import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
+import { confirmDeleteButton, deleteButton, field as input, iconButton, label, primaryButton, removeButton, secondaryButton, textButton } from "@/components/ui";
 
 let nextLineItemKey = 0;
 
@@ -34,12 +35,6 @@ export function EquipmentForm({
   const remainingCents = maxBudgetCents - projectedTotalCents;
   const thisItemPct = pctOfCap(thisItemExpectedCents, maxBudgetCents);
   const projectedPct = pctOfCap(projectedTotalCents, maxBudgetCents);
-  const remainingPct = pctOfCap(remainingCents, maxBudgetCents);
-
-  const input =
-    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
-  const label = "flex flex-col gap-1.5 text-sm text-brand-ink";
-  const sectionLegend = "px-1 text-[15px] font-semibold text-brand-ink";
 
   return (
     <form
@@ -57,22 +52,63 @@ export function EquipmentForm({
           }
         });
       }}
-      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7"
+      className="flex min-h-full flex-col gap-5 rounded-t-2xl bg-background px-4 pb-8 shadow-[var(--shadow-overlay)] md:min-h-0 md:rounded-2xl md:px-7 md:pb-7"
     >
       <input type="hidden" name="semesterId" value={semesterId} />
       {item && <input type="hidden" name="id" value={item.id} />}
 
-      <div className="flex items-center justify-between border-b border-paper-line pb-4">
-        <h2 id="equipment-editor-title" className="text-xl font-bold tracking-tight text-brand-ink">
-          {item ? "Edit Equipment" : "Add Equipment"}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-sm text-brand-ink/50 transition-colors hover:text-brand-primary hover:underline"
-        >
-          Close ✕
-        </button>
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 rounded-t-2xl border-b border-paper-line bg-background px-4 py-3 md:-mx-7 md:px-7">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onClose} aria-label="Close" className={`-ml-2 ${iconButton}`}>
+            ✕
+          </button>
+          <h2 id="equipment-editor-title" className="text-base font-semibold text-brand-ink">
+            {item ? "Edit equipment" : "Add equipment"}
+          </h2>
+          {!confirmingDelete && (
+            <div className="ml-auto flex items-center gap-2">
+              {item && (
+                <button type="button" onClick={() => setConfirmingDelete(true)} aria-label="Delete item" className={deleteButton}>
+                  Delete
+                </button>
+              )}
+              <button type="submit" disabled={isPending} className={primaryButton}>
+                {isPending ? "Saving…" : "Save item"}
+              </button>
+            </div>
+          )}
+        </div>
+        {item && confirmingDelete && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 text-sm wrap-anywhere text-brand-ink/75">Delete &quot;{item.name}&quot;?</span>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() =>
+                startTransition(async () => {
+                  try {
+                    const result = await deleteEquipmentAction(item.id);
+                    if (result?.ok) onClose();
+                    else setFormError(result?.error ?? "The item wasn't deleted. Try again.");
+                  } catch {
+                    setFormError("The item wasn't deleted. Check your connection and try again.");
+                  }
+                })
+              }
+              className={confirmDeleteButton}
+            >
+              {isPending ? "Deleting…" : "Confirm delete"}
+            </button>
+            <button type="button" onClick={() => setConfirmingDelete(false)} className={secondaryButton}>
+              Cancel
+            </button>
+          </div>
+        )}
+        {formError && (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {formError}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -93,7 +129,9 @@ export function EquipmentForm({
       </div>
 
       <label className={label}>
-        Link <span className="font-normal text-brand-ink/50">(optional)</span>
+        <span>
+          Link <span className="font-normal text-brand-ink/75">(optional)</span>
+        </span>
         <input
           type="url"
           name="link"
@@ -103,10 +141,10 @@ export function EquipmentForm({
         />
       </label>
 
-      <fieldset className="flex flex-col gap-4 border-t border-paper-line pt-4">
-        <legend className={sectionLegend}>Budget</legend>
+      <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl border border-paper-line bg-brand-ink/[0.02] p-4">
+        <legend className="float-left mb-3 w-full text-[15px] font-semibold text-brand-ink">Budget</legend>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="clear-both grid grid-cols-2 gap-4">
           <label className={label}>
             Expected cost ($)
             <input
@@ -131,13 +169,13 @@ export function EquipmentForm({
         </div>
 
         {expectedCostInput && (
-          <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/70">
+          <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/75">
             {maxBudgetCents > 0 ? (
               <>
                 {thisItemPct}% of cap · Total: {centsToDisplay(projectedTotalCents)} (
                 {projectedPct}%) ·{" "}
-                <span className={remainingCents < 0 ? "font-medium text-red-600" : ""}>
-                  {centsToDisplay(remainingCents)} remaining ({remainingPct}%)
+                <span className={remainingCents < 0 ? "font-medium text-red-700" : ""}>
+                  {centsToDisplay(Math.abs(remainingCents))} {remainingCents < 0 ? "over the cap" : "left"}
                 </span>
               </>
             ) : (
@@ -149,7 +187,7 @@ export function EquipmentForm({
         <div className="flex flex-col gap-2">
           <span className="text-sm text-brand-ink">
             Actual spend line items{" "}
-            <span className="font-normal text-brand-ink/50">(adding one marks it purchased)</span>
+            <span className="font-normal text-brand-ink/75">(adding one marks it purchased)</span>
           </span>
           {lineItems.map((line, index) => (
             <div key={line.key} className="flex items-center gap-2">
@@ -176,9 +214,11 @@ export function EquipmentForm({
                 onClick={() =>
                   setLineItems((items) => items.filter((_, i) => i !== index))
                 }
-                className="text-sm text-brand-ink/40 transition-colors hover:text-brand-primary"
+                aria-label={`Remove line item ${index + 1}`}
+                title="Remove"
+                className={removeButton}
               >
-                Remove
+                ✕
               </button>
             </div>
           ))}
@@ -190,7 +230,7 @@ export function EquipmentForm({
                 { key: `new-${nextLineItemKey++}`, name: "", amountCents: 0 },
               ])
             }
-            className="self-start text-sm font-medium text-brand-primary transition-colors hover:underline"
+            className={`self-start ${textButton}`}
           >
             + Add line item
           </button>
@@ -201,63 +241,6 @@ export function EquipmentForm({
         Notes
         <textarea name="notes" rows={3} defaultValue={item?.notes} className={input} />
       </label>
-
-      {formError && (
-        <p role="alert" className="-mb-2 text-sm font-medium text-red-700">
-          {formError}
-        </p>
-      )}
-
-      <div className="flex items-center justify-between border-t border-paper-line pt-5">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-sm bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60"
-        >
-          {isPending ? "Saving…" : "Save item"}
-        </button>
-
-        {item && !confirmingDelete && (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
-          >
-            Delete item
-          </button>
-        )}
-
-        {item && confirmingDelete && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-brand-ink/70">Delete &quot;{item.name}&quot;?</span>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() =>
-                startTransition(async () => {
-                  try {
-                    const result = await deleteEquipmentAction(item.id);
-                    if (result?.ok) onClose();
-                    else setFormError(result?.error ?? "The item wasn't deleted. Try again.");
-                  } catch {
-                    setFormError("The item wasn't deleted. Check your connection and try again.");
-                  }
-                })
-              }
-              className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
-            >
-              {isPending ? "Deleting…" : "Confirm delete"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
     </form>
   );
 }
