@@ -7,7 +7,7 @@ import { ConflictIcon, FALLBACK_COLOR } from "@/components/calendar/EventMark";
 import { useShownEvents } from "@/components/calendar/useShownEvents";
 import { worstSeverity } from "@/lib/conflicts";
 import { dayLabel, formatISODate, isSameMonth, parseISODate } from "@/lib/dates";
-import { formatTime } from "@/lib/timeGrid";
+import { formatTime, layoutWeekRows } from "@/lib/timeGrid";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -58,6 +58,12 @@ export function MonthView({ dates, month, todayIso, events, markers, categories,
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const byDate = useShownEvents(events);
   const markersOn = (iso) => markers.filter((m) => m.date === iso);
+  const isos = dates.map(formatISODate);
+  const rows = new Map();
+  for (let i = 0; i < isos.length; i += 7) {
+    const week = layoutWeekRows(isos.slice(i, i + 7), (iso) => byDate.get(iso) ?? [], markers);
+    for (const [iso, dayRows] of week) rows.set(iso, dayRows);
+  }
   const [selected, setSelected] = useState(todayIso.startsWith(month) ? todayIso : `${month}-01`);
 
   return (
@@ -74,15 +80,16 @@ export function MonthView({ dates, month, todayIso, events, markers, categories,
             {label}
           </div>
         ))}
-        {dates.map((date) => {
-          const iso = formatISODate(date);
+        {dates.map((date, i) => {
+          const iso = isos[i];
           return (
             <DayCell
               key={iso}
               date={date}
               iso={iso}
               events={byDate.get(iso) ?? []}
-              markers={markersOn(iso)}
+              rows={rows.get(iso)}
+              firstIso={isos[i - (i % 7)]}
               categoriesById={categoriesById}
               dimmed={!isSameMonth(parseISODate(iso), month)}
               isToday={iso === todayIso}

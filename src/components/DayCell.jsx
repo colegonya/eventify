@@ -13,7 +13,8 @@ export function DayCell({
   date,
   iso,
   events,
-  markers,
+  rows,
+  firstIso,
   categoriesById,
   dimmed,
   isToday,
@@ -25,6 +26,7 @@ export function DayCell({
   const [dragOver, setDragOver] = useState(false);
   const [draggingId, setDraggingId] = useState(null);
 
+  // The line between days is a shadow, not a border, so a bar can cross it.
   return (
     <div
       data-today={isToday ? "" : undefined}
@@ -53,7 +55,7 @@ export function DayCell({
         if (fromIso === iso) return;
         moveEvent(eventId, fromIso, iso);
       }}
-      className={`group flex min-h-0 cursor-pointer flex-col overflow-hidden border-t border-paper-line px-0.5 pt-1 md:border-l md:px-1.5 ${
+      className={`group flex min-h-0 cursor-pointer flex-col overflow-hidden border-t border-paper-line px-0.5 pt-1 md:px-1.5 md:shadow-[inset_1px_0_0_var(--color-paper-line)] ${
         dragOver ? "bg-brand-primary/5 ring-2 ring-inset ring-brand-primary" : dimmed ? "md:bg-brand-ink/[0.02]" : ""
       }`}
     >
@@ -93,44 +95,49 @@ export function DayCell({
         ))}
       </div>
 
-      <div className="-mx-1.5 hidden min-h-0 flex-1 basis-0 flex-col gap-px overflow-y-auto px-1.5 md:flex">
-        {markers.map((marker) => (
-          <div
-            key={marker.id}
-            className="truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-5 text-brand-ink/80"
-            title={marker.label}
-          >
-            {marker.label}
-          </div>
-        ))}
-        {events.map((event) => (
-          <div
-            key={event.id}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ eventId: event.id, fromIso: iso }));
-              setDraggingId(event.id);
-            }}
-            onDragEnd={() => setDraggingId(null)}
-            className={`shrink-0 cursor-grab rounded-md active:cursor-grabbing ${
-              draggingId === event.id ? "shadow-[var(--shadow-lifted)]" : ""
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => openEvent(event.id)}
-              className="block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+      <div className="-mx-1.5 hidden [--bar-gutter:0.375rem] min-h-0 flex-1 basis-0 flex-col gap-px overflow-y-auto px-1.5 md:flex">
+        {rows.map((row, i) => {
+          // Kept clear so a bar on the days either side stays level.
+          if (!row) return <div key={`gap-${i}`} aria-hidden className="h-[22px] shrink-0" />;
+          const { marker, event } = row;
+          return marker ? (
+            <div
+              key={marker.id}
+              className="h-[22px] shrink-0 truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-[22px] text-brand-ink/80"
+              title={marker.label}
             >
-              <EventChip
-                event={event}
-                iso={iso}
-                severity={worstSeverity(conflicts.get(event.id))}
-                category={categoriesById.get(event.category)}
-              />
-            </button>
-          </div>
-        ))}
+              {marker.label}
+            </div>
+          ) : (
+            <div
+              key={event.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ eventId: event.id, fromIso: iso }));
+                setDraggingId(event.id);
+              }}
+              onDragEnd={() => setDraggingId(null)}
+              className={`shrink-0 cursor-grab rounded-md active:cursor-grabbing ${
+                draggingId === event.id ? "shadow-[var(--shadow-lifted)]" : ""
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => openEvent(event.id)}
+                className="block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <EventChip
+                  event={event}
+                  iso={iso}
+                  firstIso={firstIso}
+                  severity={worstSeverity(conflicts.get(event.id))}
+                  category={categoriesById.get(event.category)}
+                />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

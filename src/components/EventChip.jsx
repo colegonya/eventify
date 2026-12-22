@@ -1,29 +1,26 @@
 import { formatTime } from "@/lib/timeGrid";
-import { blockStyle, ConflictIcon, eventTitle, FALLBACK_COLOR, rowHover } from "@/components/calendar/EventMark";
+import { barPiece, ConflictIcon, eventTitle, FALLBACK_COLOR, rowHover } from "@/components/calendar/EventMark";
 
 /**
  * An event in a month cell. A timed, one-day event is a dot, its time and its
  * name. An all-day or multi-day one is a solid bar.
  */
-export function EventChip({ event, severity, category, iso }) {
+export function EventChip({ event, severity, category, iso, firstIso }) {
   const multiDay = event.endDate > event.startDate;
   const title = eventTitle(event, category, severity);
   const color = category?.color ?? FALLBACK_COLOR;
   const tentative = event.status === "tentative";
 
   if (!event.startTime || multiDay) {
-    const style = blockStyle(event, category);
-    const starts = !iso || iso === event.startDate;
-    const ends = !iso || iso === event.endDate;
+    const { named, className, style } = barPiece(event, category, iso, firstIso);
     return (
       <span
         title={title}
         style={style}
-        className={`event-hover flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${starts ? "rounded-l-md" : "-ml-1.5"} ${ends ? "rounded-r-md" : "-mr-1.5"}`}
+        className={`event-hover flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${className}`}
       >
         <ConflictIcon severity={severity} color={style.color} />
-        {/* A bar that carries on from yesterday is named once per week. */}
-        <span className={`truncate ${starts || new Date(`${iso}T00:00:00Z`).getUTCDay() === 0 ? "" : "text-transparent"}`}>{event.name}</span>
+        <span className={`truncate ${named ? "" : "text-transparent"}`}>{event.name}</span>
       </span>
     );
   }

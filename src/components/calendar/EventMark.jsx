@@ -48,3 +48,23 @@ export function blockStyle(event, category) {
     ? { ...lift, "--event-hover": tint(color), background: "var(--background)", color: "var(--color-brand-ink)", border: `1.5px dashed ${color}` }
     : { ...lift, "--event-hover": "rgba(0, 0, 0, 0.18)", background: color, color: contrastTextColor(color), border: `1.5px solid ${color}` };
 }
+
+/**
+ * One day's piece of an all-day or multi-day bar. Where the event carries on,
+ * the piece runs to the edge of its cell, `--bar-gutter` past the padding, and
+ * meets the next one. It's named where it starts and again on `firstIso`, the
+ * first day of the week.
+ */
+export function barPiece(event, category, iso, firstIso) {
+  const starts = iso === event.startDate;
+  const ends = iso === event.endDate;
+  return {
+    named: starts || iso === firstIso,
+    className: `${starts ? "rounded-l-md" : "-ml-(--bar-gutter)"} ${ends ? "rounded-r-md" : "-mr-(--bar-gutter)"}`,
+    style: {
+      ...blockStyle(event, category),
+      ...(starts ? {} : { borderLeftWidth: 0 }),
+      ...(ends ? {} : { borderRightWidth: 0 }),
+    },
+  };
+}
