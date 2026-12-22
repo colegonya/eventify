@@ -10,11 +10,21 @@ import {
   needsBudgetApproval,
   pctOfCap,
 } from "@/lib/budget";
-import { DEFAULT_DURATION_MINUTES } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  DEFAULT_DURATION_MINUTES,
+  formatISODate,
+  parseISODate,
+} from "@/lib/dates";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
 import { DrinkCalculator } from "@/components/DrinkCalculator";
 
 let nextLineItemKey = 0;
+
+// Scrolling the form with the pointer over a focused number box would
+// otherwise change the amount in it.
+const ignoreWheel = (e) => e.currentTarget.blur();
 
 // Everything the form would submit, as one string, so "has anything changed"
 // is a comparison against the copy taken when the form opened. That covers
@@ -54,6 +64,30 @@ export function EventForm({
   const formRef = useRef(null);
   const openedAs = useRef(null);
   const keepEditingRef = useRef(null);
+  const nameRef = useRef(null);
+  const endDateRef = useRef(null);
+  const lastStartDate = useRef(event?.startDate ?? defaultDate);
+
+  // Moving the start date takes the end date with it, so a one-day event stays
+  // one day and a longer one keeps its length.
+  const moveEndDateWith = (startDate) => {
+    // A year that is still being typed reads as 0002, 0020 and so on.
+    if (!startDate || startDate < "1000") return;
+    const end = endDateRef.current;
+    if (end.value && lastStartDate.current) {
+      const length = daysBetween(lastStartDate.current, end.value);
+      if (length >= 0) end.value = formatISODate(addDays(parseISODate(startDate), length));
+    }
+    lastStartDate.current = startDate;
+  };
+
+  // A new event starts in the Name box. A frame later, so the dialog has
+  // already noted what to hand focus back to on close.
+  useEffect(() => {
+    if (event) return;
+    const frame = requestAnimationFrame(() => nameRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [event]);
 
   useEffect(() => {
     openedAs.current = snapshot(formRef.current);
@@ -107,14 +141,13 @@ export function EventForm({
   const remainingCents = maxBudgetCents - projectedTotalCents;
   const thisEventPct = pctOfCap(thisEventExpectedCents, maxBudgetCents);
   const projectedPct = pctOfCap(projectedTotalCents, maxBudgetCents);
-  const remainingPct = pctOfCap(remainingCents, maxBudgetCents);
 
   // Both figures are whole-event amounts as typed, so they compare directly.
   const spentCents = lineItems.reduce((sum, item) => sum + dollarsToCents(item.amount), 0);
   const overExpectedCents = expectedSpendInput ? spentCents - dollarsToCents(expectedSpendInput) : null;
 
   const input =
-    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-base text-brand-ink outline-none sm:text-sm transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
   const label = "flex flex-col gap-1.5 text-sm text-brand-ink";
   const sublabel = "text-xs font-normal text-brand-ink/75";
   // Title tier, not Label — a fieldset legend names a group of real content,
@@ -125,6 +158,12 @@ export function EventForm({
   return (
     <form
       ref={formRef}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !isPending && !confirmingDelete) {
+          e.preventDefault();
+          formRef.current.requestSubmit();
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
@@ -204,7 +243,7 @@ export function EventForm({
 
       <label className={label}>
         Name
-        <input type="text" name="name" required defaultValue={event?.name} className={input} />
+        <input ref={nameRef} type="text" name="name" required defaultValue={event?.name} className={input} />
       </label>
 
       <fieldset className="min-w-0">
@@ -235,7 +274,7 @@ export function EventForm({
           No categories yet — add one from the Categories tab before creating an event.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
+        <div className={selectedCategory?.isOtherOrgCategory ? "grid grid-cols-2 gap-4" : "grid gap-4"}>
           <label className={label}>
             Category
             <select
@@ -264,18 +303,24 @@ export function EventForm({
             </select>
           </label>
 
-          <label className={label}>
-            Host{selectedCategory?.isOtherOrgCategory && <span className={sublabel}> (which org)</span>}
-            <input
-              type="text"
-              name="host"
-              required
-              value={host}
-              onChange={(e) => setHost(e.target.value)}
-              readOnly={!selectedCategory?.isOtherOrgCategory}
-              className={`${input} ${!selectedCategory?.isOtherOrgCategory ? "bg-brand-ink/[0.03] text-brand-ink/50" : ""}`}
-            />
-          </label>
+          {/* Host only matters when another org runs the event; otherwise it is this one. */}
+          {selectedCategory?.isOtherOrgCategory ? (
+            <label className={label}>
+              <span>
+                Host <span className={sublabel}>(which org)</span>
+              </span>
+              <input
+                type="text"
+                name="host"
+                required
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                className={input}
+              />
+            </label>
+          ) : (
+            <input type="hidden" name="host" value={host} />
+          )}
         </div>
       )}
 
@@ -290,12 +335,13 @@ export function EventForm({
               name="startDate"
               required
               defaultValue={event?.startDate ?? defaultDate}
+              onChange={(e) => moveEndDateWith(e.target.value)}
               className={`min-w-0 ${input}`}
             />
           </label>
           <label className={`min-w-0 ${label}`}>
             End date
-            <input type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={`min-w-0 ${input}`} />
+            <input ref={endDateRef} type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={`min-w-0 ${input}`} />
           </label>
           <label className={`min-w-0 ${label}`}>
             Start time
@@ -354,6 +400,8 @@ export function EventForm({
             Expected spend ($)
             <input
               type="number"
+              inputMode="decimal"
+              onWheel={ignoreWheel}
               step="0.01"
               min="0"
               name="expectedSpend"
@@ -386,11 +434,12 @@ export function EventForm({
           <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/75">
             {maxBudgetCents > 0 ? (
               <>
-                {thisEventPct}% of cap · Total: {centsToDisplay(projectedTotalCents)} (
-                {projectedPct}%) ·{" "}
+                {thisEventPct}% of the cap. Total with this event: {centsToDisplay(projectedTotalCents)} (
+                {projectedPct}%),{" "}
                 <span className={remainingCents < 0 ? "font-medium text-red-600" : ""}>
-                  {centsToDisplay(remainingCents)} remaining ({remainingPct}%)
+                  {centsToDisplay(Math.abs(remainingCents))} {remainingCents < 0 ? "over the cap" : "left"}
                 </span>
+                .
               </>
             ) : (
               <>Total after save: {centsToDisplay(projectedTotalCents)}</>
@@ -404,7 +453,7 @@ export function EventForm({
             onClick={() => setShowAdditionalDetails((v) => !v)}
             className="flex w-full items-center justify-between rounded-sm text-sm font-medium text-brand-ink transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
           >
-            Additional details
+            Co-host share and revenue
             <span className="text-xs font-normal text-brand-ink/75">
               {showAdditionalDetails ? "Hide" : "Show"}
             </span>
@@ -419,6 +468,8 @@ export function EventForm({
               Host&apos;s share (%) <span className={sublabel}>(co-hosted only)</span>
               <input
                 type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
                 step="1"
                 min="0"
                 max="100"
@@ -432,6 +483,8 @@ export function EventForm({
               Revenue ($) <span className={sublabel}>(whole event, revenue-netting categories only)</span>
               <input
                 type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
                 step="0.01"
                 min="0"
                 name="revenue"
@@ -453,12 +506,15 @@ export function EventForm({
                 type="text"
                 name="actualSpendName"
                 placeholder="e.g. Photobooth deposit"
+                autoFocus={item.key.startsWith("new-")}
                 aria-label="Line item name"
                 defaultValue={item.name}
                 className={`min-w-0 flex-1 ${input}`}
               />
               <input
                 type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
                 step="0.01"
                 min="0"
                 name="actualSpendAmount"
@@ -517,6 +573,8 @@ export function EventForm({
           Revenue collected ($)
           <input
             type="number"
+            inputMode="decimal"
+            onWheel={ignoreWheel}
             step="0.01"
             min="0"
             name="actualRevenue"
