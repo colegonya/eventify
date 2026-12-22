@@ -18,6 +18,7 @@ import {
   parseISODate,
 } from "@/lib/dates";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
+import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { DrinkCalculator } from "@/components/DrinkCalculator";
 
 let nextLineItemKey = 0;
@@ -503,22 +504,14 @@ export function EventForm({
           {lineItems.map((item, index) => (
             <div key={item.key} className="flex items-center gap-2">
               <input
-                type="text"
-                name="actualSpendName"
-                placeholder="e.g. Photobooth deposit"
-                autoFocus={item.key.startsWith("new-")}
-                aria-label="Line item name"
-                defaultValue={item.name}
-                className={`min-w-0 flex-1 ${input}`}
-              />
-              <input
                 type="number"
                 inputMode="decimal"
                 onWheel={ignoreWheel}
                 step="0.01"
                 min="0"
                 name="actualSpendAmount"
-                placeholder="0.00"
+                autoFocus={item.key.startsWith("new-")}
+                placeholder="Amount ($)"
                 aria-label="Line item amount"
                 value={item.amount}
                 onChange={(e) => {
@@ -526,6 +519,14 @@ export function EventForm({
                   setLineItems((items) => items.map((it, i) => (i === index ? { ...it, amount } : it)));
                 }}
                 className={`tabular-figures w-24 text-right sm:w-28 ${input}`}
+              />
+              <input
+                type="text"
+                name="actualSpendName"
+                placeholder="Reason (optional)"
+                aria-label="Line item reason"
+                defaultValue={item.name === DEFAULT_LINE_NAME ? "" : item.name}
+                className={`min-w-0 flex-1 ${input}`}
               />
               <button
                 type="button"

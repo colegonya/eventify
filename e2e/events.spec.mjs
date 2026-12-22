@@ -56,9 +56,8 @@ test("a new event starts in the Name box and Ctrl+Enter saves it", async ({ page
   await page.keyboard.type(name);
   await dialog.getByLabel("Start date").fill(eventDate);
   await dialog.getByRole("button", { name: "+ Add line item" }).click();
-  await expect(dialog.getByLabel("Line item name")).toBeFocused();
-  await page.keyboard.type("Ice");
-  await dialog.getByLabel("Line item amount").fill("12");
+  await expect(dialog.getByLabel("Line item amount")).toBeFocused();
+  await page.keyboard.type("12");
   await page.keyboard.press("Control+Enter");
   await expect(dialog).toBeHidden();
 

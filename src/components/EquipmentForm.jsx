@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveEquipmentAction, deleteEquipmentAction } from "@/lib/actions";
 import { centsToDisplay, pctOfCap } from "@/lib/budget";
+import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
 
 let nextLineItemKey = 0;
@@ -153,22 +154,22 @@ export function EquipmentForm({
           {lineItems.map((line, index) => (
             <div key={line.key} className="flex items-center gap-2">
               <input
-                type="text"
-                name="actualSpendName"
-                placeholder="e.g. Couch from vendor"
-                aria-label="Line item name"
-                defaultValue={line.name}
-                className={`flex-1 ${input}`}
-              />
-              <input
                 type="number"
                 step="0.01"
                 min="0"
                 name="actualSpendAmount"
-                placeholder="0.00"
+                placeholder="Amount ($)"
                 aria-label="Line item amount"
                 defaultValue={line.amountCents ? (line.amountCents / 100).toFixed(2) : ""}
                 className={`tabular-figures w-28 ${input}`}
+              />
+              <input
+                type="text"
+                name="actualSpendName"
+                placeholder="Reason (optional)"
+                aria-label="Line item reason"
+                defaultValue={line.name === DEFAULT_LINE_NAME ? "" : line.name}
+                className={`flex-1 ${input}`}
               />
               <button
                 type="button"
