@@ -127,9 +127,8 @@ export function MarkersDialog({ semesterId, markers }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-sm border border-brand-ink/20 bg-background px-2.5 py-1.5 text-sm text-brand-ink transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+        className="flex items-center gap-1.5 rounded-lg py-1.5 text-[13px] text-brand-ink hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
       >
-        <span aria-hidden className="h-2.5 w-2.5 rounded-xs border border-dashed border-brand-ink/60" />
         Markers
       </button>
 

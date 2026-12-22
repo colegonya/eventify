@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  /* Paper ground — a wall-planner sheet, not a SaaS-gray canvas. */
-  --background: #f6f5f2;
+  /* A plain white ground, so event colors are the loudest thing on screen. */
+  --background: #ffffff;
   --foreground: #1c1c1a;
 
   /* Every hairline rule (grid lines, row dividers, input borders at rest)
      reads off this one token instead of re-deriving an opacity per element. */
-  --color-paper-line: #dedbd3;
+  --color-paper-line: #e4e6ea;
 
   /* Default brand palette — edit these to your chapter's colors. */
   --color-brand-primary: #1e3a5f;
@@ -66,6 +66,37 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Everything you can press answers the press itself, before whatever it does
+   has finished. Draggable events are left alone so the drag image stays crisp. */
+@layer base {
+  :where(button:not(:disabled), summary, select:not(:disabled), label:has(input[type="checkbox"])) {
+    cursor: pointer;
+  }
+  :where(a, button, summary):active:not(:disabled, [draggable="true"]) {
+    opacity: 0.65;
+    scale: 0.97;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where(a, button, summary):active {
+      scale: none;
+    }
+  }
+}
+
+/* Pointing at an event. The tint is an inset shadow because it paints over
+   the event's own inline background without having to replace it. */
+.event-hover {
+  cursor: pointer;
+  transition: box-shadow 120ms ease-out;
+}
+@media (hover: hover) {
+  .event-hover:hover:not(:focus-visible) {
+    box-shadow:
+      inset 0 0 0 100vmax var(--event-hover),
+      var(--event-lift, 0 0 0 transparent);
+  }
 }
 
 /* Every figure standing for money or a count aligns on this. */

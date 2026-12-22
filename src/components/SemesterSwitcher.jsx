@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 export function SemesterSwitcher({
@@ -10,8 +11,13 @@ export function SemesterSwitcher({
   // everyone's. See src/lib/vocabulary.js.
   periodLower = "semester",
   periodPluralLower = "semesters",
+  // How to get there, when the page has a quicker way than a plain navigation.
+  go,
 }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  // Shows the new choice while its page loads, instead of snapping back.
+  const [shownId, setShownId] = useOptimistic(selectedId);
 
   // Adding a term is rare enough not to earn its own button on every page,
   // but the switcher is where you go looking for one — so it's an option here.
@@ -20,14 +26,19 @@ export function SemesterSwitcher({
   return (
     <select
       aria-label={`Select ${periodLower}`}
-      value={selectedId ?? ""}
-      onChange={(e) =>
-        router.push(
-          e.target.value === MANAGE
-            ? "/settings#semesters"
-            : `${basePath}?semester=${e.target.value}`,
-        )
-      }
+      aria-busy={pending}
+      value={shownId ?? ""}
+      onChange={(e) => {
+        const id = e.target.value;
+        startTransition(() => {
+          if (id === MANAGE) {
+            router.push("/settings#semesters");
+            return;
+          }
+          setShownId(id);
+          (go ?? router.push)(`${basePath}?semester=${id}`);
+        });
+      }}
       className="rounded-sm border border-brand-ink/25 bg-background px-3 py-1.5 text-sm font-medium text-brand-ink outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
     >
       {semesters.map((s) => (

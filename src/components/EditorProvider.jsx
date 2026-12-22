@@ -20,10 +20,11 @@ import { shiftEvent } from "@/lib/calendarEvents";
 import { daysBetween } from "@/lib/dates";
 import { getEditorSupportingDataAction, moveEventAction } from "@/lib/actions";
 import { useModalDialog } from "@/components/useModalDialog";
+import { QuickAdd } from "@/components/calendar/QuickAdd";
 
 function EventFormSkeleton() {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7">
+    <div className="mx-auto flex max-w-4xl flex-col gap-5 rounded-2xl bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7">
       <div className="h-6 w-40 animate-pulse rounded-sm bg-brand-ink/10" />
       <div className="h-24 w-full animate-pulse rounded-sm bg-brand-ink/10" />
       <div className="h-40 w-full animate-pulse rounded-sm bg-brand-ink/10" />
@@ -127,14 +128,35 @@ export function EditorProvider({
     [writeParams],
   );
 
+  // What the quick-add box is holding, and what "More options" hands on to
+  // the full editor. Neither belongs in the URL.
+  const [quick, setQuick] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const openQuick = useCallback((next) => setQuick(next), []);
+
   const openNew = useCallback(
     (date) => {
+      setDraft(null);
       writeParams({ event: null, new: "1", date }, true);
     },
     [writeParams],
   );
 
+  const moreOptions = useCallback(
+    (values) => {
+      setQuick(null);
+      // Next frame, so the quick box has handed focus back before the editor
+      // notes where to return it.
+      requestAnimationFrame(() => {
+        setDraft(values);
+        writeParams({ event: null, new: "1", date: values.startDate }, true);
+      });
+    },
+    [writeParams],
+  );
+
   const close = useCallback(() => {
+    setDraft(null);
     writeParams({ event: null, new: null, date: null }, false);
   }, [writeParams]);
 
@@ -257,16 +279,26 @@ export function EditorProvider({
   }, [events, categoriesById, editingEvent, editorData]);
 
   const value = useMemo(
-    () => ({ openEvent, openNew, close, moveEvent, movedEvents }),
-    [openEvent, openNew, close, moveEvent, movedEvents],
+    () => ({ openEvent, openNew, openQuick, close, moveEvent, movedEvents }),
+    [openEvent, openNew, openQuick, close, moveEvent, movedEvents],
   );
 
   return (
     <EditorContext.Provider value={value}>
       {children}
+      {quick && (
+        <QuickAdd
+          semesterId={semesterId}
+          chapterName={chapterName}
+          categories={categories}
+          draft={quick}
+          onClose={() => setQuick(null)}
+          onMore={moreOptions}
+        />
+      )}
       {open && (
         <div
-          className="animate-scrim-in fixed inset-0 z-50 scroll-pb-28 scroll-pt-16 overflow-y-auto bg-brand-ink/40 p-4 backdrop-blur-sm"
+          className="animate-scrim-in fixed inset-0 z-50 scroll-pt-28 overflow-y-auto bg-brand-ink/40 pt-3 md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) requestClose();
           }}
@@ -277,7 +309,7 @@ export function EditorProvider({
             aria-modal="true"
             aria-labelledby="event-editor-title"
             tabIndex={-1}
-            className="animate-panel-in mx-auto my-8 w-full max-w-2xl outline-none"
+            className="animate-panel-in mx-auto min-h-full w-full max-w-4xl outline-none md:my-6 md:min-h-0"
           >
             {editorData ? (
               <EventForm
@@ -285,6 +317,7 @@ export function EditorProvider({
                 semesterId={semesterId}
                 chapterName={chapterName}
                 event={editingEvent}
+                draft={editingEvent ? null : draft}
                 defaultDate={date ?? `${month}-01`}
                 maxBudgetCents={maxBudgetCents}
                 otherEventsExpectedCents={otherEventsExpectedCents}

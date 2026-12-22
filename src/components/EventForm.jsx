@@ -38,6 +38,8 @@ export function EventForm({
   semesterId,
   chapterName,
   event,
+  // What was typed into quick add before "More options".
+  draft = null,
   defaultDate,
   maxBudgetCents,
   otherEventsExpectedCents,
@@ -68,6 +70,7 @@ export function EventForm({
   const nameRef = useRef(null);
   const endDateRef = useRef(null);
   const lastStartDate = useRef(event?.startDate ?? defaultDate);
+  const initial = event ?? draft;
 
   // Moving the start date takes the end date with it, so a one-day event stays
   // one day and a longer one keeps its length.
@@ -91,7 +94,8 @@ export function EventForm({
   }, [event]);
 
   useEffect(() => {
-    openedAs.current = snapshot(formRef.current);
+    // A typed title carried over from quick add is already worth asking about.
+    openedAs.current = draft?.name ? null : snapshot(formRef.current);
     const guard = () => {
       if (!formRef.current || snapshot(formRef.current) === openedAs.current) return false;
       setConfirmingDiscard(true);
@@ -99,7 +103,7 @@ export function EventForm({
     };
     setCloseGuard?.(guard);
     return () => setCloseGuard?.(null);
-  }, [setCloseGuard]);
+  }, [setCloseGuard, draft]);
 
   // Focus lands on the safe choice, which also scrolls the question into view
   // on a long form.
@@ -108,11 +112,11 @@ export function EventForm({
   }, [confirmingDiscard]);
 
   const [categoryId, setCategoryId] = useState(
-    event?.category ?? categories[0]?.id ?? "",
+    initial?.category ?? categories[0]?.id ?? "",
   );
-  const [host, setHost] = useState(event?.host ?? chapterName);
+  const [host, setHost] = useState(initial?.host || chapterName);
   const [expectedSpendInput, setExpectedSpendInput] = useState(
-    centsToDollarsInput(event?.expectedSpendCents ?? null),
+    draft ? draft.expectedSpend : centsToDollarsInput(event?.expectedSpendCents ?? null),
   );
   const [hostShareInput, setHostShareInput] = useState(
     event?.hostShareFraction != null ? String(Math.round(event.hostShareFraction * 100)) : "",
@@ -148,13 +152,13 @@ export function EventForm({
   const overExpectedCents = expectedSpendInput ? spentCents - dollarsToCents(expectedSpendInput) : null;
 
   const input =
-    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-base text-brand-ink outline-none sm:text-sm transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+    "rounded-lg border border-transparent bg-brand-ink/5 px-3 py-2 text-base text-brand-ink outline-none sm:text-sm transition-colors placeholder:text-brand-ink/40 focus:border-brand-primary focus:bg-background focus:ring-2 focus:ring-brand-primary/15";
   const label = "flex flex-col gap-1.5 text-sm text-brand-ink";
   const sublabel = "text-xs font-normal text-brand-ink/75";
   // Title tier, not Label — a fieldset legend names a group of real content,
   // not chrome, so it shouldn't share the small-caps register table headers use.
-  const sectionLegend = "px-1 text-[15px] font-semibold text-brand-ink";
-  const subheading = "text-sm font-semibold text-brand-ink";
+  const sectionLegend = "float-left mb-3 w-full text-[15px] font-semibold text-brand-ink";
+  const subheading = "clear-both text-sm font-semibold text-brand-ink";
 
   return (
     <form
@@ -224,28 +228,161 @@ export function EventForm({
           }
         });
       }}
-      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background px-5 shadow-[var(--shadow-overlay)] md:px-7"
+      className="mx-auto flex min-h-full max-w-4xl flex-col gap-5 rounded-t-2xl bg-background px-4 pb-8 shadow-[var(--shadow-overlay)] md:min-h-0 md:rounded-2xl md:px-7 md:pb-7"
     >
       <input type="hidden" name="semesterId" value={semesterId} />
       {event && <input type="hidden" name="id" value={event.id} />}
 
-      <div className="sticky -top-4 z-10 -mx-5 flex items-center justify-between rounded-t-lg border-b border-paper-line bg-background px-5 py-3 md:-mx-7 md:px-7">
-        <h2 id="event-editor-title" className="text-xl font-bold tracking-tight text-brand-ink">
-          {event ? "Edit Event" : "Add Event"}
-        </h2>
-        <button
-          type="button"
-          onClick={onRequestClose}
-          className="-mr-2 rounded-sm px-2 py-2 text-sm text-brand-ink/75 transition-colors hover:text-brand-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-        >
-          Close ✕
-        </button>
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 rounded-t-2xl border-b border-paper-line bg-background px-4 py-3 md:-top-4 md:-mx-7 md:px-7">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onRequestClose}
+            aria-label="Close"
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-lg text-brand-ink/75 transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          >
+            ✕
+          </button>
+          <h2 id="event-editor-title" className="text-base font-semibold text-brand-ink">
+            {event ? "Edit Event" : "Add Event"}
+          </h2>
+          <div className="ml-auto flex items-center gap-2">
+            {event && !confirmingDelete && (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                aria-label="Delete event"
+                className="rounded-lg px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <span className="sm:hidden">Delete</span>
+                <span className="hidden sm:inline">Delete event</span>
+              </button>
+            )}
+            {!confirmingDelete && (
+              <button
+                type="submit"
+                disabled={isPending || categories.length === 0}
+                className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60 sm:px-6"
+              >
+                {isPending ? "Saving…" : "Save event"}
+              </button>
+            )}
+          </div>
+        </div>
+          {event && confirmingDelete && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() =>
+                  startTransition(async () => {
+                    try {
+                      const result = await deleteEventAction(semesterId, event.id);
+                      if (result?.ok) {
+                        onClose();
+                        toast.success(`Deleted "${event.name}"`);
+                      }
+                      else setFormError(result?.error ?? "The event wasn't deleted. Try again.");
+                    } catch {
+                      setFormError("The event wasn't deleted. Check your connection and try again.");
+                    }
+                  })
+                }
+                className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
+              >
+                {isPending ? "Deleting…" : "Confirm delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        {confirmingDiscard && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2"
+          >
+            <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-sm px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              >
+                Discard
+              </button>
+              <button
+                ref={keepEditingRef}
+                type="button"
+                onClick={() => setConfirmingDiscard(false)}
+                className="rounded-sm border border-brand-ink/20 bg-background px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                Keep editing
+              </button>
+            </div>
+          </div>
+        )}
+
+        {formError && (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {formError}
+          </p>
+        )}
+
       </div>
 
-      <label className={label}>
+      <label className="flex flex-col text-xs text-brand-ink/70">
         Name
-        <input ref={nameRef} type="text" name="name" required defaultValue={event?.name} className={input} />
+        <input
+          ref={nameRef}
+          type="text"
+          name="name"
+          required
+          defaultValue={initial?.name}
+          className="w-full border-b-2 border-paper-line bg-transparent py-1 text-2xl font-semibold text-brand-ink outline-none transition-colors focus:border-brand-primary"
+        />
       </label>
+
+      <div className="grid items-start gap-5 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
+      <fieldset className="flex min-w-0 flex-col gap-3">
+        <legend className="sr-only">Schedule</legend>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <label className={`min-w-0 ${label}`}>
+            Start date
+            <input
+              type="date"
+              name="startDate"
+              required
+              defaultValue={event?.startDate ?? defaultDate}
+              onChange={(e) => moveEndDateWith(e.target.value)}
+              className={`min-w-0 ${input}`}
+            />
+          </label>
+          <label className={`min-w-0 ${label}`}>
+            End date
+            <input ref={endDateRef} type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={`min-w-0 ${input}`} />
+          </label>
+          <label className={`min-w-0 ${label}`}>
+            Start time
+            <input type="time" name="startTime" defaultValue={initial?.startTime ?? ""} className={`min-w-0 ${input}`} />
+          </label>
+          <label className={`min-w-0 ${label}`}>
+            End time
+            <input type="time" name="endTime" defaultValue={initial?.endTime ?? ""} className={`min-w-0 ${input}`} />
+          </label>
+        </div>
+        <p className={sublabel}>
+          Times are optional. A blank end time means {DEFAULT_DURATION_MINUTES / 60} hours. Set an end date only for
+          multi-day events.
+        </p>
+      </fieldset>
 
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm text-brand-ink">Status</legend>
@@ -259,7 +396,7 @@ export function EventForm({
                 type="radio"
                 name="status"
                 value={value}
-                defaultChecked={(event?.status ?? "tentative") === value}
+                defaultChecked={(initial?.status ?? "tentative") === value}
                 className="peer sr-only"
               />
               <span className="block rounded-xs px-3 py-1.5 text-center text-sm text-brand-ink transition-colors peer-checked:bg-brand-primary peer-checked:font-semibold peer-checked:text-brand-primary-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary peer-focus-visible:ring-offset-1">
@@ -325,42 +462,14 @@ export function EventForm({
         </div>
       )}
 
-      <fieldset className="flex min-w-0 flex-col gap-3 border-t border-paper-line pt-4">
-        <legend className={sectionLegend}>Schedule</legend>
-
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <label className={`min-w-0 ${label}`}>
-            Start date
-            <input
-              type="date"
-              name="startDate"
-              required
-              defaultValue={event?.startDate ?? defaultDate}
-              onChange={(e) => moveEndDateWith(e.target.value)}
-              className={`min-w-0 ${input}`}
-            />
-          </label>
-          <label className={`min-w-0 ${label}`}>
-            End date
-            <input ref={endDateRef} type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={`min-w-0 ${input}`} />
-          </label>
-          <label className={`min-w-0 ${label}`}>
-            Start time
-            <input type="time" name="startTime" defaultValue={event?.startTime ?? ""} className={`min-w-0 ${input}`} />
-          </label>
-          <label className={`min-w-0 ${label}`}>
-            End time
-            <input type="time" name="endTime" defaultValue={event?.endTime ?? ""} className={`min-w-0 ${input}`} />
-          </label>
+      <label className={label}>
+        Notes
+        <textarea name="notes" rows={4} defaultValue={event?.notes} className={input} />
+      </label>
         </div>
-        <p className={sublabel}>
-          Times are optional. A blank end time means {DEFAULT_DURATION_MINUTES / 60} hours. Set an end date only for
-          multi-day events.
-        </p>
-      </fieldset>
 
       {/* min-w-0: a fieldset otherwise grows to its widest content and spills past the dialog on a phone. */}
-      <fieldset className="flex min-w-0 flex-col gap-4 border-t border-paper-line pt-4">
+      <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl border border-paper-line bg-brand-ink/[0.02] p-4">
         <legend className={sectionLegend}>Budget</legend>
 
         <h3 className={subheading}>Expected</h3>
@@ -586,99 +695,6 @@ export function EventForm({
           <span className={sublabel}>Whole event. Leave blank to use expected revenue once the event has passed.</span>
         </label>
       </fieldset>
-
-      <label className={label}>
-        Notes
-        <textarea name="notes" rows={3} defaultValue={event?.notes} className={input} />
-      </label>
-
-      <div className="sticky -bottom-4 z-10 -mx-5 flex flex-col gap-2 rounded-b-lg border-t border-paper-line bg-background px-5 py-3 md:-mx-7 md:px-7">
-        {confirmingDiscard && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2"
-          >
-            <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-sm px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-              >
-                Discard
-              </button>
-              <button
-                ref={keepEditingRef}
-                type="button"
-                onClick={() => setConfirmingDiscard(false)}
-                className="rounded-sm border border-brand-ink/20 bg-background px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-              >
-                Keep editing
-              </button>
-            </div>
-          </div>
-        )}
-
-        {formError && (
-          <p role="alert" className="text-sm font-medium text-red-700">
-            {formError}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {event && !confirmingDelete && (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
-            >
-              Delete event
-            </button>
-          )}
-          {event && confirmingDelete && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() =>
-                  startTransition(async () => {
-                    try {
-                      const result = await deleteEventAction(semesterId, event.id);
-                      if (result?.ok) {
-                        onClose();
-                        toast.success(`Deleted "${event.name}"`);
-                      }
-                      else setFormError(result?.error ?? "The event wasn't deleted. Try again.");
-                    } catch {
-                      setFormError("The event wasn't deleted. Check your connection and try again.");
-                    }
-                  })
-                }
-                className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
-              >
-                {isPending ? "Deleting…" : "Confirm delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingDelete(false)}
-                className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-
-          {!confirmingDelete && (
-            <button
-              type="submit"
-              disabled={isPending || categories.length === 0}
-              className="ml-auto rounded-sm bg-brand-primary px-6 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60"
-            >
-              {isPending ? "Saving…" : "Save event"}
-            </button>
-          )}
-        </div>
       </div>
     </form>
   );

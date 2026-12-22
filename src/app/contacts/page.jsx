@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getContacts, getBrandingSettings } from "@/lib/data";
 import { todayInTimeZone } from "@/lib/dates";
 import { requireSemesters } from "@/lib/setup";
@@ -6,11 +7,19 @@ import { resolveSemester } from "@/lib/semesters";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { Masthead } from "@/components/Masthead";
 import { ContactsTable } from "@/components/ContactsTable";
+import ContactsLoading from "./loading";
 
-export default async function ContactsPage({
-  searchParams,
-}) {
+// Keyed on the semester, so picking another shows the skeleton while it loads.
+export default async function ContactsPage({ searchParams }) {
   const params = await searchParams;
+  return (
+    <Suspense key={String(params.semester)} fallback={<ContactsLoading />}>
+      <ContactsContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ContactsContent({ params }) {
   const loadContacts = prefetchForSemester(params.semester, getContacts);
   const semesters = await requireSemesters();
 

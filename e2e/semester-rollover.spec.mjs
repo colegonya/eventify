@@ -69,3 +69,28 @@ test("paging into the next semester's months switches to it, and Today comes bac
   await page.getByRole("link", { name: "Today" }).click();
   await expect(openSemester(page)).toHaveText("E2E Semester");
 });
+
+test("choosing a semester answers at once and shows a skeleton while it loads", async ({ page }) => {
+  await page.goto("/calendar");
+  await expect(openSemester(page)).toHaveText("E2E Semester");
+
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await page.getByLabel("Select semester").selectOption("E2E Next");
+  await expect(openSemester(page)).toHaveText("E2E Next");
+  await expect(page.getByText("Loading calendar")).toBeAttached();
+  // A new event would still be filed under the semester being left.
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeDisabled();
+
+  release();
+  await expect(page.getByText("Loading calendar")).toHaveCount(0);
+  await expect(page).toHaveURL(/semester=e2e-next/);
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeEnabled();
+});

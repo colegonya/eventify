@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getEvents, getEquipmentItems, getCategories, getBrandingSettings } from "@/lib/data";
 import { requireSemesters } from "@/lib/setup";
@@ -28,11 +29,19 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { SavedNotice } from "@/components/SavedNotice";
 import { EQUIPMENT_COLOR } from "@/lib/constants";
 import { RecordSpend } from "@/components/RecordSpend";
+import BudgetLoading from "./loading";
 
-export default async function BudgetPage({
-  searchParams,
-}) {
+// Keyed on the semester, so picking another shows the skeleton while it loads.
+export default async function BudgetPage({ searchParams }) {
   const params = await searchParams;
+  return (
+    <Suspense key={String(params.semester)} fallback={<BudgetLoading />}>
+      <BudgetContent params={params} />
+    </Suspense>
+  );
+}
+
+async function BudgetContent({ params }) {
   const loadEvents = prefetchForSemester(params.semester, getEvents);
   // Equipment is one list for every semester, so it can start right away.
   const equipmentRead = getEquipmentItems();

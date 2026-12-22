@@ -74,18 +74,6 @@ export function resolveSemester(semesters, requestedId, todayIso) {
 }
 
 /**
- * The semester to show when the calendar moves to a range of dates. Stays on
- * `current` unless the range is outside it and inside another one. Without
- * this, paging from December into January kept the fall semester open, and an
- * event added there was filed under fall.
- */
-export function semesterForRange(semesters, current, startIso, endIso) {
-  const covers = (s) => s.startDate <= endIso && startIso <= s.endDate;
-  if (covers(current)) return current;
-  return [...semesters].sort(byStartDate).find(covers) ?? current;
-}
-
-/**
  * The month (YYYY-MM) the calendar opens a semester on: today's, from a week
  * before the semester starts until it ends. Earlier than that it's the first
  * month, and afterwards the last, so a semester never opens on a month that

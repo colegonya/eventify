@@ -1,6 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
-import { NavTabs } from "@/components/NavTabs";
+import { MobileNav, NavTabs } from "@/components/NavTabs";
 import { BRAND_COLOR_VARS, DEFAULT_BRAND_PRIMARY_HEX } from "@/lib/config";
 import { getBrandingSettings } from "@/lib/data";
 import { contrastTextColor } from "@/lib/color";
@@ -46,19 +46,19 @@ export default async function RootLayout({
         <style>{`:root{--color-brand-primary-ink:${primaryTextHex};${brandOverrides.map(([name, value]) => `${name}:${value};`).join("")}}`}</style>
         <header className="shrink-0 border-b border-paper-line bg-background">
           <div className="h-[3px] bg-brand-primary" />
-          {/* On mobile the title row is hidden to save vertical space; this
-              keeps the page's accessible <h1> in the a11y tree there. On md+
-              it's removed and the visible <h1> below takes over, so exactly
-              one <h1> is present at any breakpoint. */}
+          {/* On a phone the title and tabs give way to the bottom bar; this
+              keeps the page's <h1> in the a11y tree there. Exactly one <h1>
+              is present at any width. */}
           <h1 className="sr-only md:hidden">{appTitle}</h1>
-          <div className="hidden items-center px-4 pt-3 md:flex md:px-6">
-            <h1 className="text-lg font-bold tracking-tight text-brand-ink">
+          <div className="hidden items-center gap-4 px-4 py-2 md:flex">
+            <h1 className="max-w-56 shrink-0 truncate text-base font-bold tracking-tight text-brand-ink lg:w-56">
               {appTitle}
             </h1>
+            <NavTabs />
           </div>
-          <NavTabs />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <MobileNav />
         {/* Only for failures and for background actions with nowhere else
             to report, like a drag-to-move. Routine "Saved" stays inline. */}
         <Toaster position="bottom-center" richColors closeButton />
