@@ -266,7 +266,7 @@ export function EditorProvider({
       {children}
       {open && (
         <div
-          className="animate-scrim-in fixed inset-0 z-50 overflow-y-auto bg-brand-ink/40 p-4 backdrop-blur-sm"
+          className="animate-scrim-in fixed inset-0 z-50 scroll-pb-28 scroll-pt-16 overflow-y-auto bg-brand-ink/40 p-4 backdrop-blur-sm"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) requestClose();
           }}
