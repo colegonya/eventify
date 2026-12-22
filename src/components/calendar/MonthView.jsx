@@ -67,7 +67,7 @@ export function MonthView({ dates, month, todayIso, events, markers, categories,
   const [selected, setSelected] = useState(todayIso.startsWith(month) ? todayIso : `${month}-01`);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <div className="swipes-sideways flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div
         className="grid shrink-0 grid-cols-7 [grid-template-rows:auto_repeat(var(--weeks),3.25rem)] md:flex-[1_0_auto] md:[grid-template-rows:auto_repeat(var(--weeks),minmax(5.25rem,1fr))]"
         style={{ "--weeks": dates.length / 7 }}
@@ -90,6 +90,7 @@ export function MonthView({ dates, month, todayIso, events, markers, categories,
               events={byDate.get(iso) ?? []}
               rows={rows.get(iso)}
               firstIso={isos[i - (i % 7)]}
+              lastIso={isos[i - (i % 7) + 6]}
               categoriesById={categoriesById}
               dimmed={!isSameMonth(parseISODate(iso), month)}
               isToday={iso === todayIso}

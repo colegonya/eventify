@@ -8,9 +8,11 @@ import { MarkersDialog } from "@/components/MarkersDialog";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { CalendarGridSkeleton } from "@/components/calendar/CalendarGridSkeleton";
 import { CalendarLink, CalendarNavContext } from "@/components/calendar/CalendarLink";
+import { DayStrip } from "@/components/calendar/DayStrip";
 import { CategoryList, FilterProvider } from "@/components/calendar/FilterProvider";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { MonthView } from "@/components/calendar/MonthView";
+import { SwipePager } from "@/components/calendar/SwipePager";
 import { TimeGridView } from "@/components/calendar/TimeGridView";
 import { centsToDisplay } from "@/lib/budget";
 import { calendarLinks } from "@/lib/calendarNav";
@@ -63,6 +65,9 @@ function BudgetCard({ label, plannedCents, capCents }) {
     </div>
   );
 }
+
+// Day view shows two days below Tailwind's md, and a swipe turns past them all.
+const daysOnScreen = () => (window.matchMedia("(min-width: 768px)").matches ? 1 : 2);
 
 // Long enough that paging quickly through months asks the server once, at the end.
 const REFRESH_DELAY_MS = 400;
@@ -129,8 +134,9 @@ export function CalendarScreen({
   // The date the screen is "about": where Day and Week open from here.
   const monthAnchor = todayIso.startsWith(month) ? todayIso : `${month}-01`;
   const anchor = view === "day" ? day : view === "week" ? weekAnchor : monthAnchor;
+  // Day view carries the next day too, which only a phone shows.
   const gridDates =
-    view === "day" ? [parseISODate(day)] : view === "week" ? getWeekGridDates(weekAnchor) : getMonthGridDates(month);
+    view === "day" ? [parseISODate(day), addDays(parseISODate(day), 1)] : view === "week" ? getWeekGridDates(weekAnchor) : getMonthGridDates(month);
 
   const { month: monthHref, week: weekHref, day: dayHref } = calendarLinks(semesters, shownSemester);
   const shiftDay = (delta) => formatISODate(addDays(parseISODate(anchor), delta));
@@ -156,7 +162,7 @@ export function CalendarScreen({
     ["month", "Month", monthHref(anchor.slice(0, 7))],
   ];
   const miniMonth = anchor.slice(0, 7);
-  const highlighted = view === "month" ? [] : gridDates.map(formatISODate);
+  const highlighted = view === "month" ? [] : view === "day" ? [day] : gridDates.map(formatISODate);
   const viewProps = { dates: gridDates, todayIso, events, markers, categories, conflicts };
 
   return (
@@ -197,7 +203,17 @@ export function CalendarScreen({
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 md:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none">
             <h2 className="mr-auto truncate text-lg font-semibold text-brand-ink md:order-last md:mr-0 md:ml-2 md:text-xl">
-              {labelKnown ? toolbar.label : <span aria-hidden className="block h-7 w-36 animate-pulse rounded-md bg-brand-ink/10" />}
+              {!labelKnown ? (
+                <span aria-hidden className="block h-7 w-36 animate-pulse rounded-md bg-brand-ink/10" />
+              ) : view === "day" ? (
+                <>
+                  {/* The strip and the columns name the days on a phone. */}
+                  <span className="md:hidden">{monthLabel(day.slice(0, 7))}</span>
+                  <span className="max-md:hidden">{toolbar.label}</span>
+                </>
+              ) : (
+                toolbar.label
+              )}
             </h2>
             <CalendarLink
               href={toolbar.today}
@@ -214,7 +230,7 @@ export function CalendarScreen({
           </div>
 
           <div className="flex w-full items-center gap-2 md:ml-auto md:w-auto">
-            <div className="w-28 shrink-0 md:w-auto [&>select]:w-full">
+            <div className="w-[8.25rem] shrink-0 md:w-auto [&>select]:w-full">
               <SemesterSwitcher
                 semesters={semesters}
                 selectedId={shownSemester.id}
@@ -229,7 +245,7 @@ export function CalendarScreen({
                   key={key}
                   href={href}
                   aria-current={view === key ? "true" : undefined}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:px-3 ${
+                  className={`flex-1 rounded-md px-1 py-1.5 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:px-3 ${
                     view === key ? "bg-background font-semibold text-brand-ink shadow-[var(--shadow-hover)]" : "text-brand-ink/75 hover:text-brand-ink"
                   }`}
                 >
@@ -254,13 +270,28 @@ export function CalendarScreen({
           </div>
         </div>
 
-        {loading ? (
-          <CalendarGridSkeleton />
-        ) : view === "month" ? (
-          <MonthView key={month} month={month} {...viewProps} />
-        ) : (
-          <TimeGridView key={view} {...viewProps} />
+        {view === "day" && (
+          <DayStrip
+            day={day}
+            todayIso={todayIso}
+            dayHref={dayHref}
+            onPrevious={() => navigate(dayHref(shiftDay(-7)))}
+            onNext={() => navigate(dayHref(shiftDay(7)))}
+          />
         )}
+        <SwipePager
+          pageKey={`${view} ${view === "month" ? month : anchor}`}
+          onPrevious={() => navigate(view === "day" ? dayHref(shiftDay(-daysOnScreen())) : toolbar.prev)}
+          onNext={() => navigate(view === "day" ? dayHref(shiftDay(daysOnScreen())) : toolbar.next)}
+        >
+          {loading ? (
+            <CalendarGridSkeleton />
+          ) : view === "month" ? (
+            <MonthView key={month} month={month} {...viewProps} />
+          ) : (
+            <TimeGridView key={view} dayView={view === "day"} {...viewProps} />
+          )}
+        </SwipePager>
       </div>
 
       <AddEventButton

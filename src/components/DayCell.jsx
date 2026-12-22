@@ -35,6 +35,7 @@ export function DayCell({
   events,
   rows,
   firstIso,
+  lastIso,
   categoriesById,
   dimmed,
   isToday,
@@ -122,9 +123,9 @@ export function DayCell({
         ))}
       </div>
 
-      <div ref={listRef} className="-mx-1.5 hidden min-h-0 flex-1 basis-0 flex-col md:flex">
+      <div ref={listRef} className="@container -mx-1.5 hidden min-h-0 flex-1 basis-0 flex-col md:flex">
         <div
-          className="flex flex-col gap-px overflow-y-auto px-1.5 [--bar-gutter:0.375rem]"
+          className="flex flex-col gap-px overflow-y-auto px-1.5 [--bar-day:100cqw] [--bar-gutter:0.375rem]"
           style={crowded ? { height: visibleRows * ROW } : { maxHeight: "100%" }}
         >
           {rows.map((row, i) => {
@@ -162,6 +163,7 @@ export function DayCell({
                     event={event}
                     iso={iso}
                     firstIso={firstIso}
+                    lastIso={lastIso}
                     severity={worstSeverity(conflicts.get(event.id))}
                     category={categoriesById.get(event.category)}
                   />

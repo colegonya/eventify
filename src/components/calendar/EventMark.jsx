@@ -1,5 +1,6 @@
 import { CONFLICT_LABELS, CONFLICT_STYLES } from "@/lib/constants";
 import { filledColors } from "@/lib/color";
+import { daysBetween } from "@/lib/dates";
 
 export const FALLBACK_COLOR = "#64748b";
 export const DRAG_MIME = "application/x-calendar-event";
@@ -51,21 +52,33 @@ export function blockStyle(event, category) {
 }
 
 /**
- * One day's piece of an all-day or multi-day bar. Where the event carries on,
- * the piece runs to the edge of its cell, `--bar-gutter` past the padding, and
- * meets the next one. It's named where it starts and again on `firstIso`, the
- * first day of the week.
+ * One day's piece of an all-day or multi-day bar, in a row of days running from
+ * `firstIso` to `lastIso`. Where the event carries on, the piece runs to the
+ * edge of its cell, `--bar-gutter` past the padding, and meets the next one.
+ *
+ * The name is written across the whole bar. Each piece holds all of it, moved
+ * left by the days before, and shows its own part. `--bar-day` is the width of
+ * a whole cell, which each cell sets from its own container width.
  */
-export function barPiece(event, category, iso, firstIso) {
+export function barPiece(event, category, iso, firstIso, lastIso) {
   const starts = iso === event.startDate;
   const ends = iso === event.endDate;
+  const from = event.startDate > firstIso ? event.startDate : firstIso;
+  const to = event.endDate < lastIso ? event.endDate : lastIso;
+  const before = daysBetween(from, iso);
+  const day = "var(--bar-day)";
+  // The first piece starts inside the padding and has a border on its left.
+  const inset = before > 0 && from === event.startDate ? "var(--bar-gutter) + 1.5px" : "0px";
   return {
-    named: starts || iso === firstIso,
-    className: `${starts ? "rounded-l-md" : "-ml-(--bar-gutter)"} ${ends ? "rounded-r-md" : "-mr-(--bar-gutter)"}`,
+    className: `overflow-hidden ${starts ? "rounded-l-md" : "-ml-(--bar-gutter)"} ${ends ? "rounded-r-md" : "-mr-(--bar-gutter)"}`,
     style: {
       ...blockStyle(event, category),
       ...(starts ? {} : { borderLeftWidth: 0 }),
       ...(ends ? {} : { borderRightWidth: 0 }),
+    },
+    nameStyle: {
+      marginLeft: `calc(${-before} * ${day} + ${inset})`,
+      width: `calc(${daysBetween(from, to) + 1} * ${day} - 2 * var(--bar-gutter) - 0.75rem)`,
     },
   };
 }

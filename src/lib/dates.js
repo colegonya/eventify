@@ -114,6 +114,12 @@ export function dayLabel(iso) {
   return `${WEEKDAY_NAMES[date.getUTCDay()]}, ${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
+/** "Fri, Dec 18", for a column on a phone. */
+export function shortDayLabel(iso) {
+  const date = parseISODate(iso);
+  return `${WEEKDAY_NAMES[date.getUTCDay()].slice(0, 3)}, ${SHORT_MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
+}
+
 export function isSameMonth(date, yearMonth) {
   const { year, month } = parseYearMonth(yearMonth);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1;

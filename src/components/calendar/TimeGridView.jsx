@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/components/EditorProvider";
 import { barPiece, blockStyle, ConflictIcon, DRAG_MIME, eventTitle } from "@/components/calendar/EventMark";
 import { useShownEvents } from "@/components/calendar/useShownEvents";
-import { ScrollTodayIntoView } from "@/components/ScrollTodayIntoView";
 import { centsToDisplay } from "@/lib/budget";
 import { CONFLICT_LABELS } from "@/lib/constants";
 import { worstSeverity } from "@/lib/conflicts";
-import { dayLabel, formatISODate } from "@/lib/dates";
+import { dayLabel, formatISODate, shortDayLabel } from "@/lib/dates";
 import { firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay, layoutWeekRows } from "@/lib/timeGrid";
 
 const HOUR = 48;
@@ -52,26 +51,30 @@ function EventDetails({ event, category, severity, onClose }) {
   );
 }
 
-/** Week and Day: days across, hours down. A phone shows three days and swipes. */
-export function TimeGridView({ dates, todayIso, events, markers, categories, conflicts }) {
+/**
+ * Week and Day: days across, hours down. A phone fits the whole week, and shows
+ * two days in Day view. Day is always given both, and the second is hidden on a
+ * wider screen.
+ */
+export function TimeGridView({ dayView, dates, todayIso, events, markers, categories, conflicts }) {
   const { openEvent, openQuick, moveEvent } = useEditor();
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const byDate = useShownEvents(events);
   const isos = dates.map(formatISODate);
-  const single = isos.length === 1;
   const scroller = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
 
-  const startHour = firstHour(isos.flatMap((iso) => byDate.get(iso) ?? []));
   const allDayRows = layoutWeekRows(isos, (iso) => (byDate.get(iso) ?? []).filter(isAllDay), markers);
   const range = isos.join();
   useEffect(() => {
-    scroller.current.scrollTop = startHour * HOUR;
+    const wide = window.matchMedia("(min-width: 768px)").matches;
+    const shown = dayView && wide ? isos.slice(0, 1) : isos;
+    scroller.current.scrollTop = firstHour(shown.flatMap((iso) => byDate.get(iso) ?? [])) * HOUR;
     // Only when the range changes, so adding an event doesn't move the page.
   }, [range]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = (id) => {
-    if (single && window.matchMedia("(min-width: 1024px)").matches) setSelectedId(id);
+    if (dayView && window.matchMedia("(min-width: 1024px)").matches) setSelectedId(id);
     else openEvent(id);
   };
 
@@ -103,22 +106,20 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
     return { category, severity, style, title: eventTitle(event, category, severity) };
   };
 
-  const selected = single ? events.find((e) => e.id === selectedId) : null;
-  const columns = single ? "3.5rem minmax(0,1fr)" : `3.5rem repeat(7, minmax(var(--day-width), 1fr))`;
+  const selected = dayView ? events.find((e) => e.id === selectedId) : null;
+  const columns = dayView
+    ? "grid-cols-[3.5rem_repeat(2,minmax(0,1fr))] md:grid-cols-[3.5rem_minmax(0,1fr)]"
+    : "grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] md:grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
+  const phoneOnly = (i) => (dayView && i > 0 ? "md:hidden" : "");
 
   return (
     <div className="flex min-h-0 flex-1">
-      <ScrollTodayIntoView key={range} containerId="calendar-grid" />
       <div
         id="calendar-grid"
         ref={scroller}
-        className="min-h-0 flex-1 overflow-auto [--day-width:calc((100vw-3.5rem)/3)] md:[--day-width:0px]"
+        className="swipes-sideways min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
-        {/* A set width, so a long event name can't stretch the days. */}
-        <div
-          className={`grid ${single ? "" : "w-[calc(3.5rem+7*var(--day-width))] md:w-full"}`}
-          style={{ gridTemplateColumns: columns }}
-        >
+        <div className={`grid ${columns}`}>
           {/* Day names and the all-day row stay put while the hours scroll. */}
           <div className="sticky top-0 left-0 z-30 row-span-1 flex items-end justify-end border-b border-paper-line bg-background px-1.5 py-1 text-[10px] text-brand-ink/70">
             all-day
@@ -130,7 +131,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                 key={iso}
                 data-today={today ? "" : undefined}
                 {...drop(iso)}
-                className="sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-paper-line bg-background px-0.5 py-1 shadow-[inset_1px_0_0_var(--color-paper-line)] [--bar-gutter:0.125rem]"
+                className={`@container sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-paper-line bg-background px-0.5 py-1 shadow-[inset_1px_0_0_var(--color-paper-line)] [--bar-day:calc(100cqw+0.25rem)] [--bar-gutter:0.125rem] ${phoneOnly(i)}`}
               >
                 <button
                   type="button"
@@ -138,9 +139,16 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                   aria-label={`Add event on ${iso}`}
                   className="flex flex-col items-center rounded-md outline-none hover:bg-brand-ink/5 focus-visible:ring-2 focus-visible:ring-brand-primary"
                 >
-                  <span className="text-[11px] font-semibold text-brand-ink/70 uppercase">{WEEKDAYS[dates[i].getUTCDay()]}</span>
+                  {dayView && (
+                    <span className={`py-1 text-xs font-semibold md:hidden ${today ? "text-brand-primary" : "text-brand-ink/70"}`}>
+                      {shortDayLabel(iso)}
+                    </span>
+                  )}
+                  <span className={`text-[11px] font-semibold text-brand-ink/70 uppercase ${dayView ? "max-md:hidden" : ""}`}>
+                    {WEEKDAYS[dates[i].getUTCDay()]}
+                  </span>
                   <span
-                    className={`tabular-figures flex h-8 w-8 items-center justify-center rounded-full text-lg font-semibold ${
+                    className={`tabular-figures flex h-8 w-8 items-center justify-center rounded-full text-lg font-semibold ${dayView ? "max-md:hidden" : ""} ${
                       today ? "bg-brand-primary text-brand-primary-ink" : "text-brand-ink"
                     }`}
                   >
@@ -153,13 +161,18 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                   const { marker, event } = row;
                   if (marker) {
                     return (
-                      <div key={marker.id} title={marker.label} className="h-[22px] truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-[22px] text-brand-ink/80">
+                      <div
+                        key={marker.id}
+                        title={marker.label}
+                        data-clips={dayView ? undefined : ""}
+                        className={`h-[22px] truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-[22px] text-brand-ink/80 ${dayView ? "" : "max-md:px-1 max-md:text-clip"}`}
+                      >
                         {marker.label}
                       </div>
                     );
                   }
                   const { category, severity, title } = block(event);
-                  const { named, className, style } = barPiece(event, category, iso, isos[0]);
+                  const { className, style, nameStyle } = barPiece(event, category, iso, isos[0], isos.at(-1));
                   return (
                     <button
                       key={event.id}
@@ -168,11 +181,12 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                       style={style}
                       {...drag(event, iso)}
                       onClick={() => select(event.id)}
-                      className={`event-hover flex h-[22px] min-w-0 items-center gap-1 px-1.5 text-left text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${className}`}
+                      className={`event-hover flex h-[22px] min-w-0 items-center px-1.5 text-left text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${className}`}
                     >
-                      <ConflictIcon severity={severity} color={style.color} />
-                      {/* A phone shows three days at a time, so every piece keeps its name there. */}
-                      <span className={`truncate ${named ? "" : "md:text-transparent"}`}>{event.name}</span>
+                      <span data-clips style={nameStyle} className="flex shrink-0 items-center gap-1">
+                        <ConflictIcon severity={severity} color={style.color} />
+                        <span className="truncate max-md:text-clip">{event.name}</span>
+                      </span>
                     </button>
                   );
                 })}
@@ -189,7 +203,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
               </div>
             ))}
           </div>
-          {isos.map((iso) => (
+          {isos.map((iso, i) => (
             <div
               key={iso}
               {...drop(iso)}
@@ -204,7 +218,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                   anchor: { x: e.clientX, y: e.clientY },
                 });
               }}
-              className="relative min-w-0 cursor-pointer border-l border-paper-line"
+              className={`relative min-w-0 cursor-pointer border-l border-paper-line ${phoneOnly(i)}`}
               style={{
                 height: 24 * HOUR,
                 backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--color-paper-line) ${HOUR - 1}px ${HOUR}px)`,
@@ -226,13 +240,14 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                       left: `calc(${(column / count) * 100}% + 2px)`,
                       width: `calc(${100 / count}% - 4px)`,
                     }}
-                    className="event-hover absolute flex flex-col items-start justify-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+                    className={`event-hover absolute flex flex-col items-start justify-start overflow-hidden ${dayView ? "" : "max-md:rounded-md max-md:px-1 max-md:text-[11px]"} rounded-lg px-1.5 py-1 text-left text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1`}
                   >
-                    <span className="flex max-w-full items-start gap-1 font-semibold">
+                    <span className={`flex max-w-full items-start gap-1 font-semibold ${dayView ? "" : "max-md:flex-col"}`}>
                       <ConflictIcon severity={severity} color={event.status === "tentative" ? undefined : style.color} />
                       <span className="min-w-0 wrap-anywhere">{event.name}</span>
                     </span>
-                    <span className="mt-0.5 text-[11px]">{formatTimeRange(event)}</span>
+                    {/* No room for the time in a week on a phone; the hours beside it say when. */}
+                    <span className={`mt-0.5 text-[11px] ${dayView ? "" : "max-md:hidden"}`}>{formatTimeRange(event)}</span>
                   </button>
                 );
               })}

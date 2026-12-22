@@ -99,6 +99,23 @@ body {
   }
 }
 
+/* Leaves sideways drags to SwipePager. Set on everything inside too, since a
+   nested scroller would otherwise claim them back for the browser. */
+.swipes-sideways,
+.swipes-sideways * {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* One slim arrow in every browser. Safari's own takes enough room on a phone
+   to cut "Spring 2027" short. */
+.select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 0.875rem;
+}
+
 /* Every figure standing for money or a count aligns on this. */
 .tabular-figures {
   font-variant-numeric: tabular-nums;

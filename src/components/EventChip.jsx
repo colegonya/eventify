@@ -5,22 +5,24 @@ import { barPiece, ConflictIcon, eventTitle, FALLBACK_COLOR, rowHover } from "@/
  * An event in a month cell. A timed, one-day event is a dot, its time and its
  * name. An all-day or multi-day one is a solid bar.
  */
-export function EventChip({ event, severity, category, iso, firstIso }) {
+export function EventChip({ event, severity, category, iso, firstIso, lastIso }) {
   const multiDay = event.endDate > event.startDate;
   const title = eventTitle(event, category, severity);
   const color = category?.color ?? FALLBACK_COLOR;
   const tentative = event.status === "tentative";
 
   if (!event.startTime || multiDay) {
-    const { named, className, style } = barPiece(event, category, iso, firstIso);
+    const { className, style, nameStyle } = barPiece(event, category, iso, firstIso, lastIso);
     return (
       <span
         title={title}
         style={style}
-        className={`event-hover flex h-[22px] items-center gap-1 px-1.5 text-xs font-semibold ${className}`}
+        className={`event-hover flex h-[22px] items-center px-1.5 text-xs font-semibold ${className}`}
       >
-        <ConflictIcon severity={severity} color={style.color} />
-        <span className={`truncate ${named ? "" : "text-transparent"}`}>{event.name}</span>
+        <span data-clips style={nameStyle} className="flex shrink-0 items-center gap-1">
+          <ConflictIcon severity={severity} color={style.color} />
+          <span className="truncate">{event.name}</span>
+        </span>
       </span>
     );
   }

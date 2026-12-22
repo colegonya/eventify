@@ -70,3 +70,10 @@ test("pointing at an event changes how it looks in every view", async ({ page })
     await expect(event).not.toHaveCSS("box-shadow", "none");
   }
 });
+
+test("Day view shows one day on a computer", async ({ page }) => {
+  await page.goto("/calendar?view=day&day=2027-03-10");
+  await expect(page.getByRole("button", { name: "Add event on 2027-03-10" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add event on 2027-03-11" })).toBeHidden();
+  await expect(page.getByRole("heading", { level: 2, name: "Wednesday, March 10" })).toBeVisible();
+});
