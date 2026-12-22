@@ -10,11 +10,22 @@ import {
   needsBudgetApproval,
   pctOfCap,
 } from "@/lib/budget";
-import { DEFAULT_DURATION_MINUTES } from "@/lib/dates";
+import {
+  addDays,
+  daysBetween,
+  DEFAULT_DURATION_MINUTES,
+  formatISODate,
+  parseISODate,
+} from "@/lib/dates";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
+import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { DrinkCalculator } from "@/components/DrinkCalculator";
 
 let nextLineItemKey = 0;
+
+// Scrolling the form with the pointer over a focused number box would
+// otherwise change the amount in it.
+const ignoreWheel = (e) => e.currentTarget.blur();
 
 // Everything the form would submit, as one string, so "has anything changed"
 // is a comparison against the copy taken when the form opened. That covers
@@ -45,7 +56,7 @@ export function EventForm({
     (event?.actualSpend ?? []).map((item) => ({
       key: `existing-${item.id}`,
       name: item.name,
-      amountCents: item.amountCents,
+      amount: item.amountCents ? (item.amountCents / 100).toFixed(2) : "",
     })),
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -54,6 +65,30 @@ export function EventForm({
   const formRef = useRef(null);
   const openedAs = useRef(null);
   const keepEditingRef = useRef(null);
+  const nameRef = useRef(null);
+  const endDateRef = useRef(null);
+  const lastStartDate = useRef(event?.startDate ?? defaultDate);
+
+  // Moving the start date takes the end date with it, so a one-day event stays
+  // one day and a longer one keeps its length.
+  const moveEndDateWith = (startDate) => {
+    // A year that is still being typed reads as 0002, 0020 and so on.
+    if (!startDate || startDate < "1000") return;
+    const end = endDateRef.current;
+    if (end.value && lastStartDate.current) {
+      const length = daysBetween(lastStartDate.current, end.value);
+      if (length >= 0) end.value = formatISODate(addDays(parseISODate(startDate), length));
+    }
+    lastStartDate.current = startDate;
+  };
+
+  // A new event starts in the Name box. A frame later, so the dialog has
+  // already noted what to hand focus back to on close.
+  useEffect(() => {
+    if (event) return;
+    const frame = requestAnimationFrame(() => nameRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [event]);
 
   useEffect(() => {
     openedAs.current = snapshot(formRef.current);
@@ -107,19 +142,29 @@ export function EventForm({
   const remainingCents = maxBudgetCents - projectedTotalCents;
   const thisEventPct = pctOfCap(thisEventExpectedCents, maxBudgetCents);
   const projectedPct = pctOfCap(projectedTotalCents, maxBudgetCents);
-  const remainingPct = pctOfCap(remainingCents, maxBudgetCents);
+
+  // Both figures are whole-event amounts as typed, so they compare directly.
+  const spentCents = lineItems.reduce((sum, item) => sum + dollarsToCents(item.amount), 0);
+  const overExpectedCents = expectedSpendInput ? spentCents - dollarsToCents(expectedSpendInput) : null;
 
   const input =
-    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+    "rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-base text-brand-ink outline-none sm:text-sm transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
   const label = "flex flex-col gap-1.5 text-sm text-brand-ink";
   const sublabel = "text-xs font-normal text-brand-ink/75";
   // Title tier, not Label — a fieldset legend names a group of real content,
   // not chrome, so it shouldn't share the small-caps register table headers use.
   const sectionLegend = "px-1 text-[15px] font-semibold text-brand-ink";
+  const subheading = "text-sm font-semibold text-brand-ink";
 
   return (
     <form
       ref={formRef}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !isPending && !confirmingDelete) {
+          e.preventDefault();
+          formRef.current.requestSubmit();
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
@@ -179,61 +224,58 @@ export function EventForm({
           }
         });
       }}
-      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background p-5 shadow-[var(--shadow-overlay)] md:p-7"
+      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-lg border border-paper-line bg-background px-5 shadow-[var(--shadow-overlay)] md:px-7"
     >
       <input type="hidden" name="semesterId" value={semesterId} />
       {event && <input type="hidden" name="id" value={event.id} />}
 
-      <div className="flex items-center justify-between border-b border-paper-line pb-4">
+      <div className="sticky -top-4 z-10 -mx-5 flex items-center justify-between rounded-t-lg border-b border-paper-line bg-background px-5 py-3 md:-mx-7 md:px-7">
         <h2 id="event-editor-title" className="text-xl font-bold tracking-tight text-brand-ink">
           {event ? "Edit Event" : "Add Event"}
         </h2>
         <button
           type="button"
           onClick={onRequestClose}
-          className="text-sm text-brand-ink/75 transition-colors hover:text-brand-primary hover:underline"
+          className="-mr-2 rounded-sm px-2 py-2 text-sm text-brand-ink/75 transition-colors hover:text-brand-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           Close ✕
         </button>
       </div>
 
-      {confirmingDiscard && (
-        <div
-          role="alert"
-          className="-mt-1 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2"
-        >
-          <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-sm px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-            >
-              Discard
-            </button>
-            <button
-              ref={keepEditingRef}
-              type="button"
-              onClick={() => setConfirmingDiscard(false)}
-              className="rounded-sm border border-brand-ink/20 bg-background px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-            >
-              Keep editing
-            </button>
-          </div>
-        </div>
-      )}
-
       <label className={label}>
         Name
-        <input type="text" name="name" required defaultValue={event?.name} className={input} />
+        <input ref={nameRef} type="text" name="name" required defaultValue={event?.name} className={input} />
       </label>
+
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-sm text-brand-ink">Status</legend>
+        <div className="flex w-full max-w-xs rounded-sm border border-brand-ink/20 p-0.5">
+          {[
+            ["tentative", "Tentative"],
+            ["confirmed", "Confirmed"],
+          ].map(([value, text]) => (
+            <label key={value} className="flex-1 cursor-pointer">
+              <input
+                type="radio"
+                name="status"
+                value={value}
+                defaultChecked={(event?.status ?? "tentative") === value}
+                className="peer sr-only"
+              />
+              <span className="block rounded-xs px-3 py-1.5 text-center text-sm text-brand-ink transition-colors peer-checked:bg-brand-primary peer-checked:font-semibold peer-checked:text-brand-primary-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary peer-focus-visible:ring-offset-1">
+                {text}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {categories.length === 0 ? (
         <p className="text-sm text-red-600">
           No categories yet — add one from the Categories tab before creating an event.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
+        <div className={selectedCategory?.isOtherOrgCategory ? "grid grid-cols-2 gap-4" : "grid gap-4"}>
           <label className={label}>
             Category
             <select
@@ -262,78 +304,66 @@ export function EventForm({
             </select>
           </label>
 
-          <label className={label}>
-            Host{selectedCategory?.isOtherOrgCategory && <span className={sublabel}> (which org)</span>}
-            <input
-              type="text"
-              name="host"
-              required
-              value={host}
-              onChange={(e) => setHost(e.target.value)}
-              readOnly={!selectedCategory?.isOtherOrgCategory}
-              className={`${input} ${!selectedCategory?.isOtherOrgCategory ? "bg-brand-ink/[0.03] text-brand-ink/50" : ""}`}
-            />
-          </label>
+          {/* Host only matters when another org runs the event; otherwise it is this one. */}
+          {selectedCategory?.isOtherOrgCategory ? (
+            <label className={label}>
+              <span>
+                Host <span className={sublabel}>(which org)</span>
+              </span>
+              <input
+                type="text"
+                name="host"
+                required
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                className={input}
+              />
+            </label>
+          ) : (
+            <input type="hidden" name="host" value={host} />
+          )}
         </div>
       )}
 
-      <fieldset className="flex flex-col gap-4 border-t border-paper-line pt-4">
+      <fieldset className="flex min-w-0 flex-col gap-3 border-t border-paper-line pt-4">
         <legend className={sectionLegend}>Schedule</legend>
 
-        <div className="grid grid-cols-2 gap-4">
-          <label className={label}>
-            <span className="flex min-h-10 flex-wrap items-baseline gap-1">Start date</span>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <label className={`min-w-0 ${label}`}>
+            Start date
             <input
               type="date"
               name="startDate"
               required
               defaultValue={event?.startDate ?? defaultDate}
-              className={input}
+              onChange={(e) => moveEndDateWith(e.target.value)}
+              className={`min-w-0 ${input}`}
             />
           </label>
-          <label className={label}>
-            <span className="flex min-h-10 flex-wrap items-baseline gap-1">
-              End date <span className={sublabel}>(multi-day only)</span>
-            </span>
-            <input type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={input} />
+          <label className={`min-w-0 ${label}`}>
+            End date
+            <input ref={endDateRef} type="date" name="endDate" defaultValue={event?.endDate ?? ""} className={`min-w-0 ${input}`} />
+          </label>
+          <label className={`min-w-0 ${label}`}>
+            Start time
+            <input type="time" name="startTime" defaultValue={event?.startTime ?? ""} className={`min-w-0 ${input}`} />
+          </label>
+          <label className={`min-w-0 ${label}`}>
+            End time
+            <input type="time" name="endTime" defaultValue={event?.endTime ?? ""} className={`min-w-0 ${input}`} />
           </label>
         </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <label className={label}>
-            <span className="flex min-h-10 flex-wrap items-baseline gap-1">
-              Start time <span className={sublabel}>(optional)</span>
-            </span>
-            <input type="time" name="startTime" defaultValue={event?.startTime ?? ""} className={input} />
-          </label>
-          <label className={label}>
-            <span className="flex min-h-10 flex-wrap items-baseline gap-1">
-              End time{" "}
-              <span className={sublabel}>
-                (defaults to +{DEFAULT_DURATION_MINUTES / 60}h)
-              </span>
-            </span>
-            <input type="time" name="endTime" defaultValue={event?.endTime ?? ""} className={input} />
-          </label>
-        </div>
-
-        <label className={label}>
-          Status
-          <select
-            name="status"
-            defaultValue={event?.status ?? "tentative"}
-            className={`w-40 ${input}`}
-          >
-            <option value="confirmed">Confirmed</option>
-            <option value="tentative">Tentative</option>
-          </select>
-        </label>
+        <p className={sublabel}>
+          Times are optional. A blank end time means {DEFAULT_DURATION_MINUTES / 60} hours. Set an end date only for
+          multi-day events.
+        </p>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-4 border-t border-paper-line pt-4">
+      {/* min-w-0: a fieldset otherwise grows to its widest content and spills past the dialog on a phone. */}
+      <fieldset className="flex min-w-0 flex-col gap-4 border-t border-paper-line pt-4">
         <legend className={sectionLegend}>Budget</legend>
 
-        <span className="text-sm font-bold uppercase tracking-wide text-brand-ink">Expected</span>
+        <h3 className={subheading}>Expected</h3>
 
         <DrinkCalculator
           categoryId={categoryId}
@@ -371,6 +401,8 @@ export function EventForm({
             Expected spend ($)
             <input
               type="number"
+              inputMode="decimal"
+              onWheel={ignoreWheel}
               step="0.01"
               min="0"
               name="expectedSpend"
@@ -403,11 +435,12 @@ export function EventForm({
           <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/75">
             {maxBudgetCents > 0 ? (
               <>
-                {thisEventPct}% of cap · Total: {centsToDisplay(projectedTotalCents)} (
-                {projectedPct}%) ·{" "}
+                {thisEventPct}% of the cap. Total with this event: {centsToDisplay(projectedTotalCents)} (
+                {projectedPct}%),{" "}
                 <span className={remainingCents < 0 ? "font-medium text-red-600" : ""}>
-                  {centsToDisplay(remainingCents)} remaining ({remainingPct}%)
+                  {centsToDisplay(Math.abs(remainingCents))} {remainingCents < 0 ? "over the cap" : "left"}
                 </span>
+                .
               </>
             ) : (
               <>Total after save: {centsToDisplay(projectedTotalCents)}</>
@@ -421,7 +454,7 @@ export function EventForm({
             onClick={() => setShowAdditionalDetails((v) => !v)}
             className="flex w-full items-center justify-between rounded-sm text-sm font-medium text-brand-ink transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
           >
-            Additional details
+            Co-host share and revenue
             <span className="text-xs font-normal text-brand-ink/75">
               {showAdditionalDetails ? "Hide" : "Show"}
             </span>
@@ -436,6 +469,8 @@ export function EventForm({
               Host&apos;s share (%) <span className={sublabel}>(co-hosted only)</span>
               <input
                 type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
                 step="1"
                 min="0"
                 max="100"
@@ -449,6 +484,8 @@ export function EventForm({
               Revenue ($) <span className={sublabel}>(whole event, revenue-netting categories only)</span>
               <input
                 type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
                 step="0.01"
                 min="0"
                 name="revenue"
@@ -460,14 +497,85 @@ export function EventForm({
           </div>
         </div>
 
-        <span className="border-t border-paper-line pt-3 text-sm font-bold uppercase tracking-wide text-brand-ink">
-          Actual
-        </span>
+        <h3 className={`border-t border-paper-line pt-3 ${subheading}`}>Actual</h3>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-sm text-brand-ink">Actual spend line items</span>
+          {lineItems.map((item, index) => (
+            <div key={item.key} className="flex items-center gap-2">
+              <input
+                type="number"
+                inputMode="decimal"
+                onWheel={ignoreWheel}
+                step="0.01"
+                min="0"
+                name="actualSpendAmount"
+                autoFocus={item.key.startsWith("new-")}
+                placeholder="Amount ($)"
+                aria-label="Line item amount"
+                value={item.amount}
+                onChange={(e) => {
+                  const amount = e.target.value;
+                  setLineItems((items) => items.map((it, i) => (i === index ? { ...it, amount } : it)));
+                }}
+                className={`tabular-figures w-24 text-right sm:w-28 ${input}`}
+              />
+              <input
+                type="text"
+                name="actualSpendName"
+                placeholder="Reason (optional)"
+                aria-label="Line item reason"
+                defaultValue={item.name === DEFAULT_LINE_NAME ? "" : item.name}
+                className={`min-w-0 flex-1 ${input}`}
+              />
+              <button
+                type="button"
+                aria-label={`Remove line item ${index + 1}`}
+                title="Remove"
+                onClick={() =>
+                  setLineItems((items) => items.filter((_, i) => i !== index))
+                }
+                className="h-9 w-9 shrink-0 rounded-sm text-brand-ink/60 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={() =>
+                setLineItems((items) => [
+                  ...items,
+                  { key: `new-${nextLineItemKey++}`, name: "", amount: "" },
+                ])
+              }
+              className="rounded-sm py-1 text-sm font-medium text-brand-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              + Add line item
+            </button>
+            {spentCents > 0 && (
+              <span className="tabular-figures text-sm text-brand-ink" data-testid="spent-total">
+                <span className="font-semibold">Spent {centsToDisplay(spentCents)}</span>
+                {overExpectedCents !== null && (
+                  <span className={overExpectedCents > 0 ? "font-medium text-red-700" : "text-brand-ink/75"}>
+                    {" · "}
+                    {overExpectedCents === 0
+                      ? "matches expected"
+                      : `${centsToDisplay(Math.abs(overExpectedCents))} ${overExpectedCents > 0 ? "over" : "under"} expected`}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        </div>
 
         <label className={label}>
-          Revenue collected ($) <span className={sublabel}>(whole event; leave blank to use expected revenue once the event has passed)</span>
+          Revenue collected ($)
           <input
             type="number"
+            inputMode="decimal"
+            onWheel={ignoreWheel}
             step="0.01"
             min="0"
             name="actualRevenue"
@@ -475,54 +583,8 @@ export function EventForm({
             onChange={(e) => setActualRevenueInput(e.target.value)}
             className={input}
           />
+          <span className={sublabel}>Whole event. Leave blank to use expected revenue once the event has passed.</span>
         </label>
-
-        <div className="flex flex-col gap-2">
-          <span className="text-sm text-brand-ink">Actual spend line items</span>
-          {lineItems.map((item, index) => (
-            <div key={item.key} className="flex items-center gap-2">
-              <input
-                type="text"
-                name="actualSpendName"
-                placeholder="e.g. Photobooth deposit"
-                aria-label="Line item name"
-                defaultValue={item.name}
-                className={`flex-1 ${input}`}
-              />
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                name="actualSpendAmount"
-                placeholder="0.00"
-                aria-label="Line item amount"
-                defaultValue={item.amountCents ? (item.amountCents / 100).toFixed(2) : ""}
-                className={`tabular-figures w-28 ${input}`}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setLineItems((items) => items.filter((_, i) => i !== index))
-                }
-                className="text-sm text-brand-ink/75 transition-colors hover:text-brand-primary"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              setLineItems((items) => [
-                ...items,
-                { key: `new-${nextLineItemKey++}`, name: "", amountCents: 0 },
-              ])
-            }
-            className="self-start text-sm font-medium text-brand-primary transition-colors hover:underline"
-          >
-            + Add line item
-          </button>
-        </div>
       </fieldset>
 
       <label className={label}>
@@ -530,64 +592,93 @@ export function EventForm({
         <textarea name="notes" rows={3} defaultValue={event?.notes} className={input} />
       </label>
 
-      {formError && (
-        <p role="alert" className="-mb-2 text-sm font-medium text-red-700">
-          {formError}
-        </p>
-      )}
-
-      <div className="flex items-center justify-between border-t border-paper-line pt-5">
-        <button
-          type="submit"
-          disabled={isPending || categories.length === 0}
-          className="rounded-sm bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60"
-        >
-          {isPending ? "Saving…" : "Save event"}
-        </button>
-
-        {event && !confirmingDelete && (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+      <div className="sticky -bottom-4 z-10 -mx-5 flex flex-col gap-2 rounded-b-lg border-t border-paper-line bg-background px-5 py-3 md:-mx-7 md:px-7">
+        {confirmingDiscard && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2"
           >
-            Delete event
-          </button>
-        )}
-
-        {event && confirmingDelete && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() =>
-                startTransition(async () => {
-                  try {
-                    const result = await deleteEventAction(semesterId, event.id);
-                    if (result?.ok) {
-                      onClose();
-                      toast.success(`Deleted "${event.name}"`);
-                    }
-                    else setFormError(result?.error ?? "The event wasn't deleted. Try again.");
-                  } catch {
-                    setFormError("The event wasn't deleted. Check your connection and try again.");
-                  }
-                })
-              }
-              className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
-            >
-              {isPending ? "Deleting…" : "Confirm delete"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
-            >
-              Cancel
-            </button>
+            <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-sm px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              >
+                Discard
+              </button>
+              <button
+                ref={keepEditingRef}
+                type="button"
+                onClick={() => setConfirmingDiscard(false)}
+                className="rounded-sm border border-brand-ink/20 bg-background px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                Keep editing
+              </button>
+            </div>
           </div>
         )}
+
+        {formError && (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {formError}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {event && !confirmingDelete && (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="rounded-sm border border-brand-ink/20 px-4 py-2 text-sm text-brand-ink transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+            >
+              Delete event
+            </button>
+          )}
+          {event && confirmingDelete && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() =>
+                  startTransition(async () => {
+                    try {
+                      const result = await deleteEventAction(semesterId, event.id);
+                      if (result?.ok) {
+                        onClose();
+                        toast.success(`Deleted "${event.name}"`);
+                      }
+                      else setFormError(result?.error ?? "The event wasn't deleted. Try again.");
+                    } catch {
+                      setFormError("The event wasn't deleted. Check your connection and try again.");
+                    }
+                  })
+                }
+                className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
+              >
+                {isPending ? "Deleting…" : "Confirm delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+
+          {!confirmingDelete && (
+            <button
+              type="submit"
+              disabled={isPending || categories.length === 0}
+              className="ml-auto rounded-sm bg-brand-primary px-6 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              {isPending ? "Saving…" : "Save event"}
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );

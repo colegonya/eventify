@@ -45,3 +45,28 @@ test("add, edit, and delete an event", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: renamed })).toHaveCount(0);
 });
+
+test("a new event starts in the Name box and Ctrl+Enter saves it", async ({ page }) => {
+  const name = uniqueName("E2E Keyboard");
+  await page.goto(`/calendar?month=${month}`);
+  await page.getByRole("button", { name: "Add event", exact: true }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
+  await page.keyboard.type(name);
+  await dialog.getByLabel("Start date").fill(eventDate);
+  await dialog.getByRole("button", { name: "+ Add line item" }).click();
+  await expect(dialog.getByLabel("Line item amount")).toBeFocused();
+  await page.keyboard.type("12");
+  await page.keyboard.press("Control+Enter");
+  await expect(dialog).toBeHidden();
+
+  // Closing hands focus back to the button that opened it, not to a box inside
+  // the dialog that no longer exists. Escape only works once the dialog is up.
+  const add = page.getByRole("button", { name: "Add event", exact: true });
+  await add.click();
+  await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+});

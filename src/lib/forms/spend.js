@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { check, dollars, fail, field, LIMITS, ok, optionalText } from "@/lib/validation";
 
 const schema = z.object({
@@ -33,6 +34,6 @@ export function parseSpendForm(formData) {
 
   return ok({
     expectedSpendCents,
-    payment: paid === null ? null : { name: label || "Payment", amountCents: paid },
+    payment: paid === null ? null : { name: label || DEFAULT_LINE_NAME, amountCents: paid },
   });
 }

@@ -19,16 +19,19 @@ test("setup records the browser's time zone, and the calendar marks today in it"
 test("changing the time zone in Settings is saved", async ({ page }) => {
   await page.goto("/settings");
   const zone = page.getByLabel("Time zone");
+  const saved = page.getByRole("status").filter({ hasText: "Saved organization details" });
   await zone.selectOption("America/New_York");
   await page.getByRole("button", { name: "Save organization details" }).click();
-  await page.waitForURL(/\/settings/);
+  // The page is already on /settings, so wait for the save itself before reloading.
+  await expect(saved).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Time zone")).toHaveValue("America/New_York");
 
   // Put it back for the rest of the suite.
   await page.getByLabel("Time zone").selectOption("America/Los_Angeles");
   await page.getByRole("button", { name: "Save organization details" }).click();
-  await page.waitForURL(/\/settings/);
+  // The page is already on /settings, so wait for the save itself before reloading.
+  await expect(saved).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Time zone")).toHaveValue("America/Los_Angeles");
 });

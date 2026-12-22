@@ -86,7 +86,10 @@ describe("parseEventForm", () => {
     expect(parseEventForm(form(valid, [["Photobooth", ""]]), categories).error).toBe(
       'Add an amount for "Photobooth", or remove that line.',
     );
-    expect(parseEventForm(form(valid, [["", "40"]]), categories).error).toBe("Every actual-spend line needs a name.");
+    expect(parseEventForm(form(valid, [["", "40"]]), categories).data.actualSpend[0]).toMatchObject({
+      name: "Payment",
+      amountCents: 4000,
+    });
     expect(parseEventForm(form(valid, [["Cups", "abc"]]), categories).error).toBe("Each amount must be a dollar amount.");
   });
 });

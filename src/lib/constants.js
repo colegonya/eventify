@@ -15,3 +15,6 @@ export const CONFLICT_LABELS = {
 };
 
 export const EQUIPMENT_COLOR = "#0ea5e9";
+
+// What a payment is saved as when nobody says what it was for.
+export const DEFAULT_LINE_NAME = "Payment";
