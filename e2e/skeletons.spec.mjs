@@ -76,11 +76,14 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await page.setViewportSize(viewport);
       await page.goto(`/calendar?semester=${TIDY.id}`);
       await page.waitForLoadState("networkidle");
-      const release = await holdPages(page);
-
       const nav = page.getByRole("navigation").filter({ visible: true });
       const link = nav.getByRole("link", { name, exact: true });
       if (!(await link.count())) await nav.getByText("More").click();
+      // The skeleton comes with the prefetch, which starts once the link shows.
+      await expect(link).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(300);
+      const release = await holdPages(page);
       await link.click();
 
       const skeleton = page.locator(`[data-skeleton="${name}"]`);

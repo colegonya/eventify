@@ -197,9 +197,13 @@ test("dismissing the setup checklist sticks", async ({ page }) => {
 test("the export and the feed carry the event, and the feed needs its token", async ({ page, request }) => {
   const event = await addEvent({ name: uniqueName("Exported") });
   await page.goto("/calendar");
-  const file = await page.request.get(`/calendar/export?semester=${event.semesterId}`);
-  expect(file.headers()["content-type"]).toContain("text/calendar");
-  expect(await file.text()).toContain(event.name);
+  // From the page, which has the session cookie.
+  const file = await page.evaluate(async (semesterId) => {
+    const response = await fetch(`/calendar/export?semester=${semesterId}`);
+    return { type: response.headers.get("content-type"), text: await response.text() };
+  }, event.semesterId);
+  expect(file.type).toContain("text/calendar");
+  expect(file.text).toContain(event.name);
 
   const url = `/api/feed/events?from=${isoDaysFromToday(-1)}&to=${isoDaysFromToday(10)}`;
   expect((await request.get(url)).status()).toBe(401);

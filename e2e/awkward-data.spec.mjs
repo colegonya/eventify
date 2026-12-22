@@ -75,12 +75,18 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   });
 }
 
-test("every event on a crowded day can be reached from the month", async ({ page }) => {
+test("a crowded day in the month says how much isn't showing, and opens that day", async ({ page }) => {
   await page.goto(PAGES.month);
-  await page.getByRole("button", { name: /\+\d+ more/ }).first().click();
-  const list = page.getByRole("dialog");
-  await expect(list.getByText("Crowded 1", { exact: true })).toBeVisible();
-  await expect(list.getByText("Crowded 11", { exact: true })).toBeAttached();
+  // Twelve events, two more long ones, and three markers.
+  const more = page.getByRole("link", { name: new RegExp(`more on ${CROWDED_DAY}`) });
+  const hidden = Number((await more.textContent()).match(/\d+/)[0]);
+  expect(hidden).toBeGreaterThan(8);
+
+  await more.click();
+  await expect(page).toHaveURL(new RegExp(`view=day&day=${CROWDED_DAY}`));
+  for (const name of ["Crowded 1", "Crowded 11", "Finals"]) {
+    await expect(page.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  }
 });
 
 test("an event that crosses into the next semester shows in both, and saves to its own", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { CONFLICT_LABELS, CONFLICT_STYLES } from "@/lib/constants";
-import { contrastTextColor } from "@/lib/color";
+import { filledColors } from "@/lib/color";
 
 export const FALLBACK_COLOR = "#64748b";
 export const DRAG_MIME = "application/x-calendar-event";
@@ -42,11 +42,12 @@ export const rowHover = (color) => ({ "--event-hover": tint(color) });
 /** Solid for a confirmed event, a dashed outline for a tentative one. */
 export function blockStyle(event, category) {
   const color = category?.color ?? FALLBACK_COLOR;
+  const filled = filledColors(color);
   const lift = { "--event-lift": "0 2px 8px rgba(28, 28, 26, 0.28)" };
   // A filled event darkens; an outlined one fills with its color.
   return event.status === "tentative"
     ? { ...lift, "--event-hover": tint(color), background: "var(--background)", color: "var(--color-brand-ink)", border: `1.5px dashed ${color}` }
-    : { ...lift, "--event-hover": "rgba(0, 0, 0, 0.18)", background: color, color: contrastTextColor(color), border: `1.5px solid ${color}` };
+    : { ...lift, "--event-hover": "rgba(0, 0, 0, 0.18)", ...filled, border: `1.5px solid ${filled.background}` };
 }
 
 /**

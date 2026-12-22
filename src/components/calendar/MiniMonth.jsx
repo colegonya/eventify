@@ -61,7 +61,7 @@ export function MiniMonth({ month, view, todayIso, highlighted, semesters, semes
                   ? "bg-brand-primary font-bold text-brand-primary-ink"
                   : highlighted.includes(iso)
                     ? "bg-brand-primary/10 text-brand-ink hover:bg-brand-primary/20"
-                    : `hover:bg-brand-ink/10 ${isSameMonth(date, shown) ? "text-brand-ink" : "text-brand-ink/50"}`
+                    : `hover:bg-brand-ink/10 ${isSameMonth(date, shown) ? "text-brand-ink" : "text-brand-ink/65"}`
               }`}
             >
               {date.getUTCDate()}

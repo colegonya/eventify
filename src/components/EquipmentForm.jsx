@@ -35,7 +35,6 @@ export function EquipmentForm({
   const remainingCents = maxBudgetCents - projectedTotalCents;
   const thisItemPct = pctOfCap(thisItemExpectedCents, maxBudgetCents);
   const projectedPct = pctOfCap(projectedTotalCents, maxBudgetCents);
-  const remainingPct = pctOfCap(remainingCents, maxBudgetCents);
 
   return (
     <form
@@ -130,7 +129,9 @@ export function EquipmentForm({
       </div>
 
       <label className={label}>
-        Link <span className="font-normal text-brand-ink/75">(optional)</span>
+        <span>
+          Link <span className="font-normal text-brand-ink/75">(optional)</span>
+        </span>
         <input
           type="url"
           name="link"
@@ -174,7 +175,7 @@ export function EquipmentForm({
                 {thisItemPct}% of cap · Total: {centsToDisplay(projectedTotalCents)} (
                 {projectedPct}%) ·{" "}
                 <span className={remainingCents < 0 ? "font-medium text-red-700" : ""}>
-                  {centsToDisplay(remainingCents)} remaining ({remainingPct}%)
+                  {centsToDisplay(Math.abs(remainingCents))} {remainingCents < 0 ? "over the cap" : "left"}
                 </span>
               </>
             ) : (

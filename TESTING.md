@@ -67,9 +67,12 @@ How the suite is laid out:
 - Tests run one at a time against one database. Each creates its own uniquely named data rather than relying on another test's.
 - `desktop` runs at 1440×900 and `phone` at 375×812, both in Chromium.
 - `reliable-saves.spec.mjs` simulates a dropped connection by aborting server-action requests (POSTs with a `Next-Action` header) through `page.route`, so page loads keep working while saves fail.
-- `accessibility.spec.mjs` runs axe on every page and attaches the results to the report. It is report-only for now and will become a hard failure once the known contrast issues are fixed.
+- `accessibility.spec.mjs` runs axe on every page and fails on any problem it finds.
+- `awkward-data.spec.mjs` fills every page with the longest names and biggest amounts the app accepts, and fails if anything runs off the side at laptop, tablet or phone size. Add a page to its list when you add one to the app.
+- `skeletons.spec.mjs` holds back a page's data and checks that its skeleton has the same title and first row of panels as the page.
+- `saved-data.spec.mjs` saves each kind of record through the browser, then checks the record in Redis and the page after a reload.
 - `concurrent-edits.spec.mjs` opens the same page as two officers in two browser contexts and has each edit a different row, the case where one save used to erase the other.
-- In CI, the `e2e` job runs the integration tests first, then this suite, alongside `check`, and uploads the HTML report as the `playwright-report` artifact. Open it to see failure screenshots, traces, and axe results.
+- In CI, the `e2e` job runs the integration tests first, then this suite, alongside `check`, and uploads the HTML report as the `playwright-report` artifact. Open it to see failure screenshots and traces.
 
 Add a test for a bug in the same change that fixes it. A test for a known, unfixed bug means either red CI or a skipped test, and this suite has neither.
 
