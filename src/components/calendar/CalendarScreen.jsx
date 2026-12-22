@@ -66,9 +66,6 @@ function BudgetCard({ label, plannedCents, capCents }) {
   );
 }
 
-// Day view shows two days below Tailwind's md, and a swipe turns past them all.
-const daysOnScreen = () => (window.matchMedia("(min-width: 768px)").matches ? 1 : 2);
-
 // Long enough that paging quickly through months asks the server once, at the end.
 const REFRESH_DELAY_MS = 400;
 
@@ -281,8 +278,9 @@ export function CalendarScreen({
         )}
         <SwipePager
           pageKey={`${view} ${view === "month" ? month : anchor}`}
-          onPrevious={() => navigate(view === "day" ? dayHref(shiftDay(-daysOnScreen())) : toolbar.prev)}
-          onNext={() => navigate(view === "day" ? dayHref(shiftDay(daysOnScreen())) : toolbar.next)}
+          onPrevious={() => navigate(toolbar.prev)}
+          onNext={() => navigate(toolbar.next)}
+          slidesDays={view === "day"}
         >
           {loading ? (
             <CalendarGridSkeleton />

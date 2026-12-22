@@ -7,7 +7,7 @@ import { useShownEvents } from "@/components/calendar/useShownEvents";
 import { centsToDisplay } from "@/lib/budget";
 import { CONFLICT_LABELS } from "@/lib/constants";
 import { worstSeverity } from "@/lib/conflicts";
-import { dayLabel, formatISODate, shortDayLabel } from "@/lib/dates";
+import { addDays, dayLabel, formatISODate, shortDayLabel } from "@/lib/dates";
 import { firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay, layoutWeekRows } from "@/lib/timeGrid";
 
 const HOUR = 48;
@@ -54,22 +54,32 @@ function EventDetails({ event, category, severity, onClose }) {
 /**
  * Week and Day: days across, hours down. A phone fits the whole week, and shows
  * two days in Day view. Day is always given both, and the second is hidden on a
- * wider screen.
+ * wider screen. Day also draws a day on either side, out of sight, for a swipe
+ * to pull in (see SwipePager).
  */
 export function TimeGridView({ dayView, dates, todayIso, events, markers, categories, conflicts }) {
   const { openEvent, openQuick, moveEvent } = useEditor();
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const byDate = useShownEvents(events);
-  const isos = dates.map(formatISODate);
+  const shown = dates.map(formatISODate);
+  const columnDates = dayView ? [addDays(dates[0], -1), ...dates, addDays(dates[1], 1)] : dates;
+  const isos = columnDates.map(formatISODate);
+  const offscreen = (iso) => !shown.includes(iso);
   const scroller = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
 
-  const allDayRows = layoutWeekRows(isos, (iso) => (byDate.get(iso) ?? []).filter(isAllDay), markers);
-  const range = isos.join();
+  const allDayOn = (iso) => (byDate.get(iso) ?? []).filter(isAllDay);
+  // The days on screen are laid out alone, so a neighbor can't leave a gap.
+  const allDayRows = new Map([...layoutWeekRows(isos, allDayOn, markers), ...layoutWeekRows(shown, allDayOn, markers)]);
+  const range = shown.join();
+  const placed = useRef(false);
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 768px)").matches;
-    const shown = dayView && wide ? isos.slice(0, 1) : isos;
-    scroller.current.scrollTop = firstHour(shown.flatMap((iso) => byDate.get(iso) ?? [])) * HOUR;
+    // Going from day to day on a phone keeps the hours where they are.
+    if (dayView && !wide && placed.current) return;
+    placed.current = true;
+    const visible = dayView && wide ? shown.slice(0, 1) : shown;
+    scroller.current.scrollTop = firstHour(visible.flatMap((iso) => byDate.get(iso) ?? [])) * HOUR;
     // Only when the range changes, so adding an event doesn't move the page.
   }, [range]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -108,9 +118,9 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
 
   const selected = dayView ? events.find((e) => e.id === selectedId) : null;
   const columns = dayView
-    ? "grid-cols-[3.5rem_repeat(2,minmax(0,1fr))] md:grid-cols-[3.5rem_minmax(0,1fr)]"
+    ? "grid-cols-[3.5rem_repeat(4,calc((100%-3.5rem)/2))] md:grid-cols-[3.5rem_minmax(0,1fr)]"
     : "grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] md:grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
-  const phoneOnly = (i) => (dayView && i > 0 ? "md:hidden" : "");
+  const dayColumn = (iso) => (dayView ? `max-md:-translate-x-full ${iso === shown[0] ? "" : "md:hidden"}` : "");
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -129,9 +139,11 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
             return (
               <div
                 key={iso}
-                data-today={today ? "" : undefined}
+                data-day-column={dayView ? "" : undefined}
+                data-today={today && !offscreen(iso) ? "" : undefined}
+                inert={offscreen(iso)}
                 {...drop(iso)}
-                className={`@container sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-paper-line bg-background px-0.5 py-1 shadow-[inset_1px_0_0_var(--color-paper-line)] [--bar-day:calc(100cqw+0.25rem)] [--bar-gutter:0.125rem] ${phoneOnly(i)}`}
+                className={`@container sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-paper-line bg-background px-0.5 py-1 shadow-[inset_1px_0_0_var(--color-paper-line)] [--bar-day:calc(100cqw+0.25rem)] [--bar-gutter:0.125rem] ${dayColumn(iso)} ${offscreen(iso) ? "overflow-hidden [contain:size]" : ""}`}
               >
                 <button
                   type="button"
@@ -145,14 +157,14 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
                     </span>
                   )}
                   <span className={`text-[11px] font-semibold text-brand-ink/70 uppercase ${dayView ? "max-md:hidden" : ""}`}>
-                    {WEEKDAYS[dates[i].getUTCDay()]}
+                    {WEEKDAYS[columnDates[i].getUTCDay()]}
                   </span>
                   <span
                     className={`tabular-figures flex h-8 w-8 items-center justify-center rounded-full text-lg font-semibold ${dayView ? "max-md:hidden" : ""} ${
                       today ? "bg-brand-primary text-brand-primary-ink" : "text-brand-ink"
                     }`}
                   >
-                    {dates[i].getUTCDate()}
+                    {columnDates[i].getUTCDate()}
                   </span>
                 </button>
                 {allDayRows.get(iso).map((row, i) => {
@@ -172,7 +184,9 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
                     );
                   }
                   const { category, severity, title } = block(event);
-                  const { className, style, nameStyle } = barPiece(event, category, iso, isos[0], isos.at(-1));
+                  const { className, style, nameStyle } = offscreen(iso)
+                    ? barPiece(event, category, iso, iso, iso)
+                    : barPiece(event, category, iso, shown[0], shown.at(-1));
                   return (
                     <button
                       key={event.id}
@@ -203,9 +217,11 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
               </div>
             ))}
           </div>
-          {isos.map((iso, i) => (
+          {isos.map((iso) => (
             <div
               key={iso}
+              data-day-column={dayView ? "" : undefined}
+              inert={offscreen(iso)}
               {...drop(iso)}
               onClick={(e) => {
                 if (e.target !== e.currentTarget) return;
@@ -218,7 +234,7 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
                   anchor: { x: e.clientX, y: e.clientY },
                 });
               }}
-              className={`relative min-w-0 cursor-pointer border-l border-paper-line ${phoneOnly(i)}`}
+              className={`relative min-w-0 cursor-pointer border-l border-paper-line ${dayColumn(iso)}`}
               style={{
                 height: 24 * HOUR,
                 backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--color-paper-line) ${HOUR - 1}px ${HOUR}px)`,

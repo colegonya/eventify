@@ -33,6 +33,7 @@ const PAGES = {
  * navigation is meant to scroll sideways, and a multi-day event's name is
  * written across its whole bar, with each day's piece cutting off the rest
  * ([data-clips]). A phone's week cuts its narrow markers off the same way.
+ * Day view keeps the days either side out of sight, and inert, for a swipe.
  */
 function findOverflow() {
   const width = document.documentElement.clientWidth;
@@ -44,7 +45,7 @@ function findOverflow() {
 
   for (const el of document.querySelectorAll("header *, main *")) {
     const box = el.getBoundingClientRect();
-    if (box.width <= 1 || box.height <= 1 || el.closest(".sr-only, [data-clips], nav")) continue;
+    if (box.width <= 1 || box.height <= 1 || el.closest(".sr-only, [data-clips], [inert], nav")) continue;
     if (box.right > width + 1 || box.left < -1) problems.push(`${describe(el)} is off screen`);
     const style = getComputedStyle(el);
     const hasText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 // A finger has to travel this far before it counts as sideways or not.
 const LOCK_PX = 10;
@@ -10,6 +10,8 @@ const FLICK_PX = 25;
 const FLICK_SPEED = 0.4; // px per ms
 // A swipe from the very edge is the browser's own Back or Forward.
 const EDGE_PX = 20;
+// How long to hold a turned day in place if the next one never comes.
+const GIVE_UP_MS = 1000;
 
 const slide = (element, keyframes) => {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,26 +19,63 @@ const slide = (element, keyframes) => {
 };
 
 /**
+ * The day columns, and how to place them `x` pixels from where they rest. On a
+ * phone they rest one column to the left, which keeps yesterday out of sight.
+ */
+function dayColumns(pane) {
+  const all = [...pane.querySelectorAll("[data-day-column]")].filter((column) => column.offsetWidth > 0);
+  if (all.length === 0) return null;
+  const rest = window.matchMedia("(min-width: 768px)").matches ? "0%" : "-100%";
+  const at = (x) => `calc(${rest} + ${x}px)`;
+  const { width } = all[0].getBoundingClientRect();
+  return {
+    width,
+    /** Where a slide that's still running has got to. */
+    offset: () => all[0].getBoundingClientRect().left - all[0].parentElement.getBoundingClientRect().left
+      - all[0].offsetLeft - (rest === "0%" ? 0 : -width),
+    stop: () => all.forEach((column) => column.getAnimations().forEach((animation) => animation.cancel())),
+    hold: (x) => all.forEach((column) => (column.style.translate = at(x))),
+    slideFrom: (x) =>
+      all.forEach((column) => {
+        column.style.translate = "";
+        slide(column, [{ translate: at(x) }, { translate: at(0) }]);
+      }),
+  };
+}
+
+/**
  * Swiping left or right on a touchscreen goes to the next or previous page:
  * a month, week or day. `pageKey` names the page on screen. The page follows
  * the finger, and the next one slides in from the side it was pulled from.
+ *
+ * With `slidesDays` only the day columns move, and the hours beside them stay
+ * put. The neighboring days are already drawn, so a day comes in as one strip.
  */
-export function SwipePager({ pageKey, onPrevious, onNext, className = "min-h-0 flex-1", children }) {
+export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, className = "min-h-0 flex-1", children }) {
   const frame = useRef(null);
   const pane = useRef(null);
   const touch = useRef(null);
-  const turned = useRef(0);
+  const turned = useRef(null);
+  const giveUp = useRef(null);
 
-  useEffect(() => {
-    const direction = turned.current;
-    turned.current = 0;
-    if (!direction) return;
+  // Before the browser paints, so the new page never shows at rest first.
+  useLayoutEffect(() => {
+    const turn = turned.current;
+    turned.current = null;
+    clearTimeout(giveUp.current);
+    if (!turn) return;
+    if (slidesDays) {
+      // The columns have moved along by one, so start one back from there.
+      const days = dayColumns(pane.current);
+      days?.slideFrom(turn.shift + turn.direction * days.width);
+      return;
+    }
     pane.current.getAnimations().forEach((animation) => animation.cancel());
     slide(pane.current, [
-      { transform: `translateX(${direction * 60}%)`, opacity: 0.3 },
+      { transform: `translateX(${turn.direction * 60}%)`, opacity: 0.3 },
       { transform: "none", opacity: 1 },
     ]);
-  }, [pageKey]);
+  }, [pageKey, slidesDays]);
 
   const start = (e) => {
     if (e.touches.length > 1) return settle();
@@ -61,33 +100,55 @@ export function SwipePager({ pageKey, onPrevious, onNext, className = "min-h-0 f
           return;
         }
         current.sideways = true;
+        current.days = slidesDays ? dayColumns(pane.current) : null;
+        current.from = current.days?.offset() ?? 0;
+        current.days?.stop();
       }
       if (e.cancelable) e.preventDefault();
       current.dx = dx;
-      pane.current.style.transform = `translateX(${dx}px)`;
+      if (current.days) {
+        const { width } = current.days;
+        current.shift = Math.max(-width, Math.min(width, current.from + dx));
+        current.days.hold(current.shift);
+      } else {
+        pane.current.style.transform = `translateX(${dx}px)`;
+      }
     };
     element.addEventListener("touchmove", move, { passive: false });
     return () => element.removeEventListener("touchmove", move);
-  }, []);
+  }, [slidesDays]);
 
   /** Lets go of the page, which eases back unless another replaces it. */
   const settle = () => {
     const current = touch.current;
     touch.current = null;
     if (!current?.sideways) return;
+    if (current.days) {
+      current.days.slideFrom(current.shift);
+      return;
+    }
     pane.current.style.transform = "";
     slide(pane.current, [{ transform: `translateX(${current.dx}px)` }, { transform: "none" }]);
   };
 
   const end = (e) => {
     const current = touch.current;
-    settle();
-    if (!current?.sideways) return;
-    const { dx } = current;
+    if (!current?.sideways) return settle();
+    const { dx, days, shift } = current;
     const distance = Math.abs(dx);
     const speed = distance / Math.max(1, e.timeStamp - current.at);
-    if (distance < TURN_PX && !(distance > FLICK_PX && speed > FLICK_SPEED)) return;
-    turned.current = dx < 0 ? 1 : -1;
+    if (distance < TURN_PX && !(distance > FLICK_PX && speed > FLICK_SPEED)) return settle();
+    // Days stay where the finger left them until the next one takes over.
+    if (days) {
+      touch.current = null;
+      giveUp.current = setTimeout(() => {
+        turned.current = null;
+        days.slideFrom(shift);
+      }, GIVE_UP_MS);
+    } else {
+      settle();
+    }
+    turned.current = { direction: dx < 0 ? 1 : -1, shift };
     if (dx < 0) onNext();
     else onPrevious();
   };
