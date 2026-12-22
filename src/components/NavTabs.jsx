@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOutAction } from "@/lib/actions";
 
@@ -28,6 +28,12 @@ function useTabs() {
   return { tabs, signedOutPage: pathname.startsWith("/login") };
 }
 
+/** Marks its link as chosen from the click until the new page appears. */
+function PendingMark() {
+  const { pending } = useLinkStatus();
+  return pending ? <span hidden data-pending /> : null;
+}
+
 /** The row across the top on a laptop or a sideways phone. */
 export function NavTabs() {
   const { tabs, signedOutPage } = useTabs();
@@ -38,13 +44,14 @@ export function NavTabs() {
           key={tab.href}
           href={tab.to}
           aria-current={tab.active ? "page" : undefined}
-          className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
+          className={`shrink-0 has-data-pending:bg-brand-primary/10 has-data-pending:text-brand-primary rounded-lg px-3 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary ${
             tab.active
               ? "bg-brand-primary/10 font-semibold text-brand-primary"
               : "font-medium text-brand-ink/70 hover:bg-brand-ink/5 hover:text-brand-ink"
           }`}
         >
           {tab.label}
+          <PendingMark />
         </Link>
       ))}
       {!signedOutPage && (
@@ -86,10 +93,11 @@ export function MobileNav() {
             key={tab.href}
             href={tab.to}
             aria-current={tab.active ? "page" : undefined}
-            className={`${barItem} ${tab.active ? "text-brand-primary" : "text-brand-ink/70"}`}
+            className={`${barItem} has-data-pending:text-brand-primary ${tab.active ? "text-brand-primary" : "text-brand-ink/70"}`}
           >
             <Icon path={tab.icon} />
             {tab.label}
+            <PendingMark />
           </Link>
         ))}
       {/* Keyed on the page so it closes once you've gone somewhere. */}
@@ -100,8 +108,9 @@ export function MobileNav() {
         </summary>
         <div className="absolute right-2 bottom-full z-40 mb-2 flex w-48 flex-col rounded-xl border border-paper-line bg-background p-1.5 shadow-[var(--shadow-lifted)]">
           {more.map((tab) => (
-            <Link key={tab.href} href={tab.to} className="rounded-lg px-3 py-2.5 text-sm text-brand-ink hover:bg-brand-ink/5">
+            <Link key={tab.href} href={tab.to} className="rounded-lg px-3 py-2.5 text-sm text-brand-ink hover:bg-brand-ink/5 has-data-pending:bg-brand-primary/10">
               {tab.label}
+              <PendingMark />
             </Link>
           ))}
           <form action={signOutAction}>

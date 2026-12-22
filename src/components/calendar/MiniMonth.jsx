@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { CalendarLink, useCalendarNav } from "@/components/calendar/CalendarLink";
 import { calendarLinks } from "@/lib/calendarNav";
 import { dayLabel, formatISODate, getMonthGridDates, isSameMonth, monthLabel, shiftYearMonth } from "@/lib/dates";
 
@@ -16,7 +15,7 @@ const arrowClass =
  * the month on screen whenever the big calendar moves.
  */
 export function MiniMonth({ month, view, todayIso, highlighted, semesters, semester }) {
-  const router = useRouter();
+  const { navigate } = useCalendarNav();
   const [shown, setShown] = useState(month);
   const links = calendarLinks(semesters, semester);
   const dateLink = view === "week" ? links.week : links.day;
@@ -24,20 +23,19 @@ export function MiniMonth({ month, view, todayIso, highlighted, semesters, semes
   const turn = (delta) => {
     const target = shiftYearMonth(shown, delta);
     setShown(target);
-    if (view === "month") router.push(links.month(target));
+    if (view === "month") navigate(links.month(target));
   };
 
   return (
     <div>
       <div className="mb-1 flex items-center">
-        <Link
+        <CalendarLink
           href={links.month(shown)}
-          prefetch={false}
           title="Open this month"
           className="mr-auto rounded-md px-1 py-0.5 text-[13px] font-semibold text-brand-ink hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           {monthLabel(shown)}
-        </Link>
+        </CalendarLink>
         <button type="button" onClick={() => turn(-1)} aria-label="Back one month" className={arrowClass}>
           <span aria-hidden>‹</span>
         </button>
@@ -54,10 +52,9 @@ export function MiniMonth({ month, view, todayIso, highlighted, semesters, semes
         {getMonthGridDates(shown).map((date) => {
           const iso = formatISODate(date);
           return (
-            <Link
+            <CalendarLink
               key={iso}
               href={dateLink(iso)}
-              prefetch={false}
               aria-label={dayLabel(iso)}
               className={`tabular-figures flex h-7 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 iso === todayIso
@@ -68,7 +65,7 @@ export function MiniMonth({ month, view, todayIso, highlighted, semesters, semes
               }`}
             >
               {date.getUTCDate()}
-            </Link>
+            </CalendarLink>
           );
         })}
       </div>

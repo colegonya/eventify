@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getSemesterNotes, getBrandingSettings } from "@/lib/data";
 import { todayInTimeZone } from "@/lib/dates";
 import { requireSemesters } from "@/lib/setup";
@@ -6,11 +7,19 @@ import { resolveSemester } from "@/lib/semesters";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { Masthead } from "@/components/Masthead";
 import { SemesterNotesEditor } from "@/components/SemesterNotesEditor";
+import NotesLoading from "./loading";
 
-export default async function NotesPage({
-  searchParams,
-}) {
+// Keyed on the semester, so picking another shows the skeleton while it loads.
+export default async function NotesPage({ searchParams }) {
   const params = await searchParams;
+  return (
+    <Suspense key={String(params.semester)} fallback={<NotesLoading />}>
+      <NotesContent params={params} />
+    </Suspense>
+  );
+}
+
+async function NotesContent({ params }) {
   const loadNotes = prefetchForSemester(params.semester, getSemesterNotes);
   const semesters = await requireSemesters();
 
