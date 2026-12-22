@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventSpan, firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay } from "@/lib/timeGrid";
+import { eventSpan, firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay, layoutWeekRows } from "@/lib/timeGrid";
 
 const event = (startTime, endTime = null, extra = {}) => ({
   id: `${startTime}-${endTime}`,
@@ -57,5 +57,35 @@ describe("time grid", () => {
     expect(firstHour([])).toBe(8);
     expect(firstHour([event(null), event("18:30")])).toBe(17);
     expect(firstHour([event("00:15")])).toBe(0);
+  });
+});
+
+describe("layoutWeekRows", () => {
+  const week = ["21", "22", "23", "24", "25", "26", "27"].map((d) => `2027-03-${d}`);
+  const spanning = (id, startDate, endDate = startDate) => ({ id, startDate, endDate, startTime: null });
+  const layout = (events, markers = []) => {
+    const rows = layoutWeekRows(week, (iso) => events.filter((e) => e.startDate <= iso && iso <= e.endDate), markers);
+    return Object.fromEntries(
+      [...rows].map(([iso, cells]) => [iso.slice(-2), cells.map((c) => (c ? (c.marker?.label ?? c.event.id) : null))]),
+    );
+  };
+  const springBreak = ["22", "23", "24", "25", "26"].map((d) => ({ id: d, date: `2027-03-${d}`, label: "Break" }));
+
+  it("keeps a bar on one row when a marker stops partway through it", () => {
+    const rows = layout([spanning("retreat", "2027-03-25", "2027-03-28")], springBreak);
+    expect(rows).toMatchObject({ 24: ["Break"], 25: ["Break", "retreat"], 26: ["Break", "retreat"], 27: [null, "retreat"] });
+  });
+
+  it("keeps a bar on one row when an earlier bar ends partway through it", () => {
+    const rows = layout([spanning("a", "2027-03-21", "2027-03-23"), spanning("b", "2027-03-23", "2027-03-25")]);
+    expect(rows).toMatchObject({ 22: ["a"], 23: ["a", "b"], 24: [null, "b"], 25: [null, "b"], 26: [] });
+  });
+
+  it("puts one-day items in the free rows, and bars above them", () => {
+    const rows = layout(
+      [spanning("lunch", "2027-03-27"), spanning("retreat", "2027-03-25", "2027-03-28"), spanning("carried", "2027-03-18", "2027-03-21")],
+      [...springBreak, { id: "x", date: "2027-03-21", label: "Holiday" }],
+    );
+    expect(rows).toMatchObject({ 21: ["carried", "Holiday"], 27: ["lunch", "retreat"] });
   });
 });

@@ -84,3 +84,47 @@ export function firstHour(events) {
   if (starts.length === 0) return 8;
   return Math.max(0, Math.floor(Math.min(...starts) / 60) - 1);
 }
+
+/**
+ * Gives everything in one week a row, so an event running over several days
+ * stays on the same row the whole way across. Takes the week's dates, a
+ * function from a date to its events in display order, and the markers.
+ * Returns each date's rows from the top, each `{ marker }`, `{ event }`, or
+ * null where a bar on the neighboring days needs the row kept clear.
+ *
+ * A marker repeated on consecutive days ("Spring Break") is kept level too.
+ * One-day items then fill the first free row, which closes most of the gaps.
+ */
+export function layoutWeekRows(isos, eventsOn, markers) {
+  const long = [];
+  const short = [];
+
+  const runs = [];
+  isos.forEach((iso, day) => {
+    for (const marker of markers.filter((m) => m.date === iso)) {
+      const run = runs.find((r) => r.label === marker.label && r.cells.length + r.day === day);
+      if (run) run.cells.push({ marker });
+      else runs.push({ label: marker.label, day, from: iso, cells: [{ marker }] });
+    }
+  });
+  for (const run of runs) (run.cells.length > 1 ? long : short).push(run);
+
+  const bars = new Map();
+  isos.forEach((iso, day) => {
+    for (const event of eventsOn(iso)) {
+      if (event.endDate === event.startDate) short.push({ day, cells: [{ event }] });
+      else if (bars.has(event.id)) bars.get(event.id).cells.push({ event });
+      else bars.set(event.id, { day, from: event.startDate, cells: [{ event }] });
+    }
+  });
+  long.push(...bars.values());
+  long.sort((a, b) => a.from.localeCompare(b.from) || b.cells.length - a.cells.length);
+
+  const days = isos.map(() => []);
+  for (const { day, cells } of [...long, ...short]) {
+    let row = 0;
+    while (cells.some((_, i) => days[day + i][row])) row++;
+    cells.forEach((cell, i) => (days[day + i][row] = cell));
+  }
+  return new Map(isos.map((iso, day) => [iso, Array.from(days[day], (cell) => cell ?? null)]));
+}

@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/components/EditorProvider";
-import { blockStyle, ConflictIcon, DRAG_MIME, eventTitle } from "@/components/calendar/EventMark";
+import { barPiece, blockStyle, ConflictIcon, DRAG_MIME, eventTitle } from "@/components/calendar/EventMark";
 import { useShownEvents } from "@/components/calendar/useShownEvents";
 import { ScrollTodayIntoView } from "@/components/ScrollTodayIntoView";
 import { centsToDisplay } from "@/lib/budget";
 import { CONFLICT_LABELS } from "@/lib/constants";
 import { worstSeverity } from "@/lib/conflicts";
 import { dayLabel, formatISODate } from "@/lib/dates";
-import { firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay } from "@/lib/timeGrid";
+import { firstHour, formatTime, formatTimeRange, fromMinutes, isAllDay, layoutDay, layoutWeekRows } from "@/lib/timeGrid";
 
 const HOUR = 48;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -63,6 +63,7 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
   const [selectedId, setSelectedId] = useState(null);
 
   const startHour = firstHour(isos.flatMap((iso) => byDate.get(iso) ?? []));
+  const allDayRows = layoutWeekRows(isos, (iso) => (byDate.get(iso) ?? []).filter(isAllDay), markers);
   const range = isos.join();
   useEffect(() => {
     scroller.current.scrollTop = startHour * HOUR;
@@ -113,20 +114,23 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
         ref={scroller}
         className="min-h-0 flex-1 overflow-auto [--day-width:calc((100vw-3.5rem)/3)] md:[--day-width:0px]"
       >
-        <div className="grid min-w-full" style={{ gridTemplateColumns: columns, width: "max-content" }}>
+        {/* A set width, so a long event name can't stretch the days. */}
+        <div
+          className={`grid ${single ? "" : "w-[calc(3.5rem+7*var(--day-width))] md:w-full"}`}
+          style={{ gridTemplateColumns: columns }}
+        >
           {/* Day names and the all-day row stay put while the hours scroll. */}
           <div className="sticky top-0 left-0 z-30 row-span-1 flex items-end justify-end border-b border-paper-line bg-background px-1.5 py-1 text-[10px] text-brand-ink/70">
             all-day
           </div>
           {isos.map((iso, i) => {
             const today = iso === todayIso;
-            const allDay = (byDate.get(iso) ?? []).filter(isAllDay);
             return (
               <div
                 key={iso}
                 data-today={today ? "" : undefined}
                 {...drop(iso)}
-                className="sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-l border-paper-line bg-background px-0.5 py-1"
+                className="sticky top-0 z-20 flex min-w-0 flex-col gap-0.5 border-b border-paper-line bg-background px-0.5 py-1 shadow-[inset_1px_0_0_var(--color-paper-line)] [--bar-gutter:0.125rem]"
               >
                 <button
                   type="button"
@@ -143,15 +147,19 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                     {dates[i].getUTCDate()}
                   </span>
                 </button>
-                {markers
-                  .filter((m) => m.date === iso)
-                  .map((marker) => (
-                    <div key={marker.id} title={marker.label} className="truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-5 text-brand-ink/80">
-                      {marker.label}
-                    </div>
-                  ))}
-                {allDay.map((event) => {
-                  const { severity, style, title } = block(event);
+                {allDayRows.get(iso).map((row, i) => {
+                  // Kept clear so a bar on the days either side stays level.
+                  if (!row) return <div key={`gap-${i}`} aria-hidden className="h-[22px]" />;
+                  const { marker, event } = row;
+                  if (marker) {
+                    return (
+                      <div key={marker.id} title={marker.label} className="h-[22px] truncate rounded-md bg-brand-ink/5 px-1.5 text-[11px] leading-[22px] text-brand-ink/80">
+                        {marker.label}
+                      </div>
+                    );
+                  }
+                  const { category, severity, title } = block(event);
+                  const { named, className, style } = barPiece(event, category, iso, isos[0]);
                   return (
                     <button
                       key={event.id}
@@ -160,10 +168,11 @@ export function TimeGridView({ dates, todayIso, events, markers, categories, con
                       style={style}
                       {...drag(event, iso)}
                       onClick={() => select(event.id)}
-                      className="event-hover flex min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-xs leading-5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                      className={`event-hover flex h-[22px] min-w-0 items-center gap-1 px-1.5 text-left text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${className}`}
                     >
                       <ConflictIcon severity={severity} color={style.color} />
-                      <span className="truncate">{event.name}</span>
+                      {/* A phone shows three days at a time, so every piece keeps its name there. */}
+                      <span className={`truncate ${named ? "" : "md:text-transparent"}`}>{event.name}</span>
                     </button>
                   );
                 })}
