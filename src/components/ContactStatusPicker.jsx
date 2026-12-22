@@ -4,13 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { CONTACT_STATUSES } from "@/types/contact";
 import { CONTACT_STATUS_STYLES } from "@/lib/contactStatusColors";
 
+const Dot = ({ status }) => <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${CONTACT_STATUS_STYLES[status].dot}`} />;
+
 /**
- * A native <select> can't be trusted to keep its <option> colors: Chrome and
- * Edge repaint the currently-selected row in the popup with the OS accent
- * color (system blue on Windows), overriding any inline style — so the
- * status that's actually selected is the one most likely to render in the
- * wrong color. This renders the same pill-and-list look ourselves so every
- * row keeps its real status color, selected or not.
+ * A list we draw ourselves, because a native <select> loses its option colors:
+ * Chrome and Edge repaint the selected row in the system accent color.
  */
 export function ContactStatusPicker({ name, value, onChange }) {
   const [open, setOpen] = useState(false);
@@ -40,10 +38,11 @@ export function ContactStatusPicker({ name, value, onChange }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center justify-between rounded-full px-3 py-1.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1 ${CONTACT_STATUS_STYLES[value]}`}
+        className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary ${CONTACT_STATUS_STYLES[value].row}`}
       >
+        <Dot status={value} />
         <span className="truncate">{value}</span>
-        <span aria-hidden className={`ml-1.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
+        <span aria-hidden className={`ml-auto shrink-0 text-xs transition-transform ${open ? "rotate-180" : ""}`}>
           ▾
         </span>
       </button>
@@ -52,7 +51,7 @@ export function ContactStatusPicker({ name, value, onChange }) {
         <ul
           role="listbox"
           aria-label="Status"
-          className="absolute inset-x-0 top-full z-10 mt-1.5 overflow-hidden rounded-lg border border-brand-ink/15 bg-background shadow-[var(--shadow-lifted)]"
+          className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-paper-line bg-background shadow-[var(--shadow-lifted)]"
         >
           {CONTACT_STATUSES.map((status) => (
             <li key={status} role="option" aria-selected={status === value}>
@@ -62,8 +61,9 @@ export function ContactStatusPicker({ name, value, onChange }) {
                   onChange(status);
                   setOpen(false);
                 }}
-                className={`block w-full px-3 py-1.5 text-left text-sm outline-none transition-[filter] hover:brightness-95 focus-visible:brightness-95 ${CONTACT_STATUS_STYLES[status]}`}
+                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-inset ${CONTACT_STATUS_STYLES[status].row}`}
               >
+                <Dot status={status} />
                 {status}
               </button>
             </li>

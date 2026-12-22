@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addDrinkItemAction } from "@/lib/actions";
+import { centsToDisplay } from "@/lib/budget";
+import { field, panel, primaryButton, quietButton, textButton } from "@/components/ui";
 
 export function DrinkCalculator({
   categoryId,
@@ -27,8 +29,7 @@ export function DrinkCalculator({
 
   const total = rows.reduce((sum, row) => sum + row.qty * row.price, 0);
 
-  const cellInput =
-    "tabular-figures rounded-sm border border-brand-ink/20 px-2 py-1 text-right text-sm outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+  const cellInput = `tabular-figures w-full px-2 text-right ${field}`;
 
   // Items just added this session render here immediately, ahead of the
   // server round-trip that adds them to `groups` for good.
@@ -89,9 +90,9 @@ export function DrinkCalculator({
   const renderRow = (row, i) => (
     <div
       key={row.id}
-      className="grid grid-cols-[1fr_4.5rem_5.5rem] items-center gap-2 text-sm text-brand-ink"
+      className="grid grid-cols-[minmax(0,1fr)_4rem_6rem] items-center gap-2 text-sm text-brand-ink"
     >
-      <span>{row.name}</span>
+      <span className="wrap-anywhere">{row.name}</span>
       <input
         type="number"
         min="0"
@@ -106,7 +107,7 @@ export function DrinkCalculator({
         className={cellInput}
       />
       <div className="relative">
-        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-brand-ink/40">
+        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-brand-ink/70">
           $
         </span>
         <input
@@ -119,18 +120,18 @@ export function DrinkCalculator({
             const price = Number.parseFloat(e.target.value) || 0;
             setRows((rs) => rs.map((r, ri) => (ri === i ? { ...r, price } : r)));
           }}
-          className={`w-full pl-5 ${cellInput}`}
+          className={`${cellInput} pl-5`}
         />
       </div>
     </div>
   );
 
   return (
-    <div className="overflow-hidden rounded-md border border-paper-line bg-background shadow-[var(--shadow-resting)]">
+    <div className={`overflow-hidden ${panel}`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-sm font-medium text-brand-ink transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 focus-visible:ring-inset"
+        className="flex w-full items-center justify-between px-3 py-2 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 focus-visible:ring-inset"
       >
         Drink & supply calculator
         <span className="text-xs font-normal text-brand-ink/75">{open ? "Hide" : "Show"}</span>
@@ -144,20 +145,20 @@ export function DrinkCalculator({
               onClick={() =>
                 setRows((rs) => rs.map((r) => ({ ...r, qty: typicalOrder[r.id] ?? 0 })))
               }
-              className="self-start rounded-sm border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-medium text-brand-primary transition-colors hover:bg-brand-primary/10"
+              className="self-start rounded-lg border border-brand-primary/30 bg-brand-primary/5 px-3 py-1.5 text-xs font-medium text-brand-primary transition-colors hover:bg-brand-primary/10"
             >
               Autofill? <span className="font-normal text-brand-primary/70">(typical {categoryLabel} order)</span>
             </button>
           )}
 
-          <div className="grid grid-cols-[1fr_4.5rem_5.5rem] gap-2 text-xs font-medium text-brand-ink/75">
+          <div className="grid grid-cols-[minmax(0,1fr)_4rem_6rem] gap-2 text-xs font-medium text-brand-ink/75">
             <span>Item</span>
             <span className="text-right">Qty</span>
             <span className="text-right">$ / unit</span>
           </div>
-          {groups.map((group) => (
+          {groups.filter((group) => group.items.length > 0).map((group) => (
             <div key={group.id} className="flex flex-col gap-1.5">
-              <span className="self-start rounded-xs bg-brand-ink/10 px-2 py-1 text-xs font-bold uppercase tracking-wide text-brand-ink">
+              <span className="text-xs font-semibold wrap-anywhere text-brand-ink/75">
                 {group.label}
               </span>
               {group.items.map((groupItem) => {
@@ -169,7 +170,7 @@ export function DrinkCalculator({
 
           {pendingRows.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="self-start rounded-xs bg-brand-ink/10 px-2 py-1 text-xs font-bold uppercase tracking-wide text-brand-ink">
+              <span className="text-xs font-semibold wrap-anywhere text-brand-ink/75">
                 Just added
               </span>
               {pendingRows.map((row) => renderRow(row, rows.findIndex((r) => r.id === row.id)))}
@@ -177,18 +178,18 @@ export function DrinkCalculator({
           )}
 
           {showAddItem ? (
-            <div className="flex flex-col gap-2 bg-surface-1 p-3">
-              <div className="grid grid-cols-[1fr_5rem] gap-2">
+            <div className="flex flex-col gap-2 rounded-lg border border-paper-line p-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <input
                   type="text"
                   value={newItemName}
                   onChange={(e) => setNewItemName(e.target.value)}
                   placeholder="Item name"
                   aria-label="New item name"
-                  className="rounded-sm border border-brand-ink/20 px-2 py-1 text-sm outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+                  className={field}
                 />
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-brand-ink/40">
+                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-brand-ink/70">
                     $
                   </span>
                   <input
@@ -199,7 +200,7 @@ export function DrinkCalculator({
                     onChange={(e) => setNewItemPrice(e.target.value)}
                     placeholder="0.00"
                     aria-label="New item price per unit"
-                    className={`w-full pl-5 ${cellInput}`}
+                    className={`${cellInput} pl-5`}
                   />
                 </div>
               </div>
@@ -207,7 +208,7 @@ export function DrinkCalculator({
                 value={newItemGroupId}
                 onChange={(e) => setNewItemGroupId(e.target.value)}
                 aria-label="New item group"
-                className="rounded-sm border border-brand-ink/20 px-2 py-1 text-sm outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+                className={field}
               >
                 {groups.map((group) => (
                   <option key={group.id} value={group.id}>
@@ -215,7 +216,7 @@ export function DrinkCalculator({
                   </option>
                 ))}
               </select>
-              {addItemError && <p className="text-xs text-brand-primary">{addItemError}</p>}
+              {addItemError && <p className="text-xs font-medium text-red-700">{addItemError}</p>}
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -223,7 +224,7 @@ export function DrinkCalculator({
                     setShowAddItem(false);
                     setAddItemError(null);
                   }}
-                  className="rounded-sm px-3 py-1.5 text-xs font-medium text-brand-ink/75 transition-colors hover:text-brand-ink"
+                  className={quietButton}
                 >
                   Cancel
                 </button>
@@ -231,7 +232,7 @@ export function DrinkCalculator({
                   type="button"
                   disabled={isPending}
                   onClick={handleAddItem}
-                  className="rounded-sm bg-brand-primary px-3 py-1.5 text-xs font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60"
+                  className={primaryButton}
                 >
                   {isPending ? "Adding…" : "Add item"}
                 </button>
@@ -242,20 +243,20 @@ export function DrinkCalculator({
               <button
                 type="button"
                 onClick={() => setShowAddItem(true)}
-                className="self-start text-sm font-medium text-brand-primary transition-colors hover:underline"
+                className={`self-start ${textButton}`}
               >
                 + Add item
               </button>
             )
           )}
 
-          <div className="tabular-figures flex items-center justify-between border-t border-paper-line pt-2 text-sm font-medium text-brand-ink">
-            <span>Total: ${total.toFixed(2)}</span>
+          <div className="tabular-figures flex flex-wrap items-center justify-between gap-2 border-t border-paper-line pt-2 text-sm font-medium text-brand-ink">
+            <span>Total: {centsToDisplay(total * 100)}</span>
             <button
               type="button"
               disabled={total === 0}
               onClick={() => onUseTotal(total.toFixed(2))}
-              className="rounded-sm bg-brand-primary px-3 py-1.5 text-xs font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-40"
+              className={primaryButton}
             >
               Use as expected spend
             </button>

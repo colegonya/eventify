@@ -1,4 +1,5 @@
 import { requireSemesters } from "@/lib/setup";
+import { ORGANIZATION_INTRO, semestersIntro } from "@/components/intros";
 import { getBrandingSettings, isOnboardingChecklistDismissed } from "@/lib/data";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { BRAND_COLOR_VARS } from "@/lib/config";
@@ -14,12 +15,9 @@ import { DeleteSemesterButton } from "@/components/DeleteSemesterButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { SavedNotice } from "@/components/SavedNotice";
 import { ColorField } from "@/components/ColorField";
-import { Masthead } from "@/components/Masthead";
+import { Page } from "@/components/Page";
+import { errorBanner, field, hint, label as labelClass, panel, primaryButton, secondaryButton, sectionTitle } from "@/components/ui";
 import { DEFAULT_ORG_NOUN, DEFAULT_PERIOD_NOUN } from "@/lib/vocabulary";
-
-const fieldClass =
-  "rounded-sm border border-brand-ink/20 bg-background px-2 py-1.5 text-sm outline-none transition-colors focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
-const labelClass = "flex flex-col gap-1 text-xs font-medium text-brand-ink/75";
 
 // Mirrors the default palette in globals.css, so a blank field still opens the
 // swatch picker on the color the app is actually using.
@@ -71,32 +69,30 @@ export default async function SettingsPage({ searchParams }) {
   const sorted = [...semesters].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <Masthead>Settings</Masthead>
+    <Page title="Settings" narrow>
 
       {showOnboardingChecklist && <OnboardingChecklist />}
 
       {errorMessage && (
         <p
           role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+          className={errorBanner}
         >
           {errorMessage}
         </p>
       )}
 
-      <section id="chapter" className="flex flex-col gap-3">
+      <section id="chapter" className="flex scroll-mt-4 flex-col gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-brand-ink">{words.org}</h2>
-          <p className="mt-0.5 text-xs text-brand-ink/75">
-            Your name and colors, used across the app and on your calendar export.
-            Saved here, so you never have to touch your hosting settings to change them.
+          <h3 className={sectionTitle}>{words.org}</h3>
+          <p className="mt-0.5 max-w-2xl text-sm text-brand-ink/75">
+            {ORGANIZATION_INTRO}
           </p>
         </div>
 
         <form
           action={saveBrandingAction}
-          className="flex flex-col gap-4 rounded-md border border-paper-line bg-background p-4 shadow-[var(--shadow-resting)]"
+          className={`flex flex-col gap-4 p-4 ${panel}`}
         >
           <label className={`${labelClass} max-w-sm`}>
             {words.org} name
@@ -104,9 +100,9 @@ export default async function SettingsPage({ searchParams }) {
               name="chapterName"
               defaultValue={chapterName}
               required
-              className={fieldClass}
+              className={field}
             />
-            <span className="font-normal text-brand-ink/60">
+            <span className={`wrap-anywhere ${hint}`}>
               Shows up as &ldquo;{appTitle}&rdquo;.
             </span>
           </label>
@@ -115,42 +111,42 @@ export default async function SettingsPage({ searchParams }) {
               "Semester" are a fraternity's vocabulary, not everyone's: a
               non-profit board runs fiscal years and has no chapter at all. */}
           <div className="flex flex-wrap gap-4">
-            <label className={`${labelClass} w-44`}>
+            <label className={`${labelClass} w-full sm:w-48`}>
               What you call yourselves
               <input
                 name="orgNoun"
                 defaultValue={words.org === DEFAULT_ORG_NOUN ? "" : words.org}
                 placeholder={DEFAULT_ORG_NOUN}
-                className={fieldClass}
+                className={field}
               />
             </label>
-            <label className={`${labelClass} w-44`}>
+            <label className={`${labelClass} w-full sm:w-48`}>
               What you call a term
               <input
                 name="periodNoun"
                 defaultValue={words.period === DEFAULT_PERIOD_NOUN ? "" : words.period}
                 placeholder={DEFAULT_PERIOD_NOUN}
-                className={fieldClass}
+                className={field}
               />
             </label>
-            <label className={`${labelClass} w-64`}>
+            <label className={`${labelClass} w-full sm:w-64`}>
               Title override
               <input
                 name="appTitle"
                 defaultValue={appTitleOverride}
                 placeholder={appTitle}
-                className={fieldClass}
+                className={field}
               />
             </label>
           </div>
-          <span className="-mt-2 text-xs text-brand-ink/60">
+          <span className={`-mt-2 ${hint}`}>
             Leave any of these blank to use the default. They change wording
             across the app, not your data.
           </span>
 
-          <label className={`${labelClass} w-72`}>
+          <label className={`${labelClass} w-full sm:w-72`}>
             Time zone
-            <select name="timeZone" defaultValue={timeZone} className={fieldClass}>
+            <select name="timeZone" defaultValue={timeZone} className={field}>
               <optgroup label="Common">
                 {COMMON_TIME_ZONES.map(([zone, name]) => (
                   <option key={zone} value={zone}>
@@ -167,12 +163,12 @@ export default async function SettingsPage({ searchParams }) {
               </optgroup>
             </select>
           </label>
-          <span className="-mt-2 text-xs text-brand-ink/60">
+          <span className={`-mt-2 ${hint}`}>
             Decides when &ldquo;today&rdquo; starts on the calendar and contacts.
           </span>
 
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-brand-ink/75">Colors</span>
+            <span className="text-sm text-brand-ink">Colors</span>
             <div className="flex flex-wrap gap-4">
               {BRAND_COLOR_VARS.map(([, key, label]) => (
                 <ColorField
@@ -184,7 +180,7 @@ export default async function SettingsPage({ searchParams }) {
                 />
               ))}
             </div>
-            <span className="text-xs text-brand-ink/60">
+            <span className={hint}>
               Leave a field blank to use the default. Hex codes, like #7b2132.
             </span>
           </div>
@@ -192,7 +188,7 @@ export default async function SettingsPage({ searchParams }) {
           <div className="flex flex-wrap items-center gap-3">
             <SubmitButton
               pendingLabel="Saving…"
-              className="rounded-sm border border-brand-ink/20 px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+              className={secondaryButton}
             >
               Save {words.orgLower} details
             </SubmitButton>
@@ -203,12 +199,11 @@ export default async function SettingsPage({ searchParams }) {
         </form>
       </section>
 
-      <section id="semesters" className="flex flex-col gap-3">
+      <section id="semesters" className="flex scroll-mt-4 flex-col gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-brand-ink">{words.periodPlural}</h2>
-          <p className="mt-0.5 text-xs text-brand-ink/75">
-            Each {words.periodLower} has its own events, contacts, notes, and budget cap. Add
-            one every term and switch between them from the Calendar and Budget tabs.
+          <h3 className={sectionTitle}>{words.periodPlural}</h3>
+          <p className="mt-0.5 max-w-2xl text-sm text-brand-ink/75">
+            {semestersIntro(words.periodLower)}
           </p>
         </div>
 
@@ -216,21 +211,21 @@ export default async function SettingsPage({ searchParams }) {
           {words.period} deleted
         </SavedNotice>
 
-        <div className="flex flex-col divide-y divide-paper-line overflow-hidden rounded-md border border-paper-line bg-background shadow-[var(--shadow-resting)]">
+        <div className={`flex flex-col divide-y divide-paper-line ${panel}`}>
           {sorted.map((semester) => (
             <form
               key={semester.id}
               action={updateSemesterAction}
-              className="flex flex-wrap items-end gap-3 p-3"
+              className="grid grid-cols-2 items-end gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_8.5rem_auto]"
             >
               <input type="hidden" name="semesterId" value={semester.id} />
-              <label className={`${labelClass} min-w-40 flex-1`}>
+              <label className={`${labelClass} max-lg:col-span-2`}>
                 Name
                 <input
                   name="label"
                   defaultValue={semester.label}
                   required
-                  className={fieldClass}
+                  className={field}
                 />
               </label>
               <label className={labelClass}>
@@ -240,7 +235,7 @@ export default async function SettingsPage({ searchParams }) {
                   name="startDate"
                   defaultValue={semester.startDate}
                   required
-                  className={fieldClass}
+                  className={field}
                 />
               </label>
               <label className={labelClass}>
@@ -250,7 +245,7 @@ export default async function SettingsPage({ searchParams }) {
                   name="endDate"
                   defaultValue={semester.endDate}
                   required
-                  className={fieldClass}
+                  className={field}
                 />
               </label>
               <label className={labelClass}>
@@ -261,49 +256,51 @@ export default async function SettingsPage({ searchParams }) {
                   min="0"
                   name="maxBudget"
                   defaultValue={(semester.maxBudgetCents / 100).toFixed(2)}
-                  className={`${fieldClass} w-28`}
+                  className={`tabular-figures ${field}`}
                 />
               </label>
-              <div className="flex items-center gap-2">
-                <SubmitButton pendingLabel="Saving…" className="rounded-sm border border-brand-ink/20 px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <SubmitButton pendingLabel="Saving…" className={secondaryButton}>
                   Save
                 </SubmitButton>
                 <DeleteSemesterButton
                   label={semester.label}
+                  periodLower={words.periodLower}
                   action={deleteSemesterAction}
                   disabled={semesters.length <= 1}
                 />
-                <SavedNotice
-                  key={params?.at}
-                  show={params?.saved === "semester" && params?.id === semester.id}
-                >
-                  Saved {semester.label}
-                </SavedNotice>
               </div>
+              {params?.saved === "semester" && params?.id === semester.id && (
+                <div className="col-span-full -mt-1 min-w-0 wrap-anywhere">
+                  <SavedNotice key={params?.at} show>
+                    Saved {semester.label}
+                  </SavedNotice>
+                </div>
+              )}
             </form>
           ))}
         </div>
 
         <form
           action={createSemesterAction}
-          className="flex flex-wrap items-end gap-3 rounded-md border border-dashed border-brand-ink/20 bg-brand-ink/[0.015] p-3"
+          className="grid grid-cols-2 items-end gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_8.5rem_auto] rounded-xl border border-dashed border-brand-ink/25"
         >
-          <label className={`${labelClass} min-w-40 flex-1`}>
+          <label className={`${labelClass} max-lg:col-span-2`}>
             New {words.periodLower} name
             <input
               name="label"
               placeholder="Spring 2027"
               required
-              className={fieldClass}
+              className={field}
             />
           </label>
           <label className={labelClass}>
             Starts
-            <input type="date" name="startDate" required className={fieldClass} />
+            <input type="date" name="startDate" required className={field} />
           </label>
           <label className={labelClass}>
             Ends
-            <input type="date" name="endDate" required className={fieldClass} />
+            <input type="date" name="endDate" required className={field} />
           </label>
           <label className={labelClass}>
             Max budget ($)
@@ -313,22 +310,22 @@ export default async function SettingsPage({ searchParams }) {
               min="0"
               name="maxBudget"
               defaultValue="10000.00"
-              className={`${fieldClass} w-28`}
+              className={`tabular-figures ${field}`}
             />
           </label>
           <SubmitButton
             pendingLabel="Adding…"
-            className="rounded-sm bg-brand-primary px-3 py-1.5 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+            className={primaryButton}
           >
             Add {words.periodLower}
           </SubmitButton>
         </form>
       </section>
 
-      <section id="passcode" className="flex flex-col gap-3">
+      <section id="passcode" className="flex scroll-mt-4 flex-col gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-brand-ink">Shared passcode</h2>
-          <p className="mt-0.5 text-xs text-brand-ink/75">
+          <h3 className={sectionTitle}>Shared passcode</h3>
+          <p className="mt-0.5 max-w-2xl text-sm text-brand-ink/75">
             The one passcode your whole exec board logs in with. Change it when
             officers turn over, or if it ends up somewhere it shouldn&apos;t.
             Everyone else gets signed out and will need the new one; you stay
@@ -338,9 +335,9 @@ export default async function SettingsPage({ searchParams }) {
 
         <form
           action={updatePasscodeAction}
-          className="flex flex-wrap items-end gap-3 rounded-md border border-paper-line bg-background p-3 shadow-[var(--shadow-resting)]"
+          className={`flex flex-wrap items-end gap-3 p-4 ${panel}`}
         >
-          <label className={`${labelClass} min-w-44 flex-1`}>
+          <label className={`${labelClass} min-w-full flex-1 sm:min-w-44`}>
             New passcode
             <input
               type="password"
@@ -348,10 +345,10 @@ export default async function SettingsPage({ searchParams }) {
               autoComplete="new-password"
               required
               minLength={MIN_PASSCODE_LENGTH}
-              className={fieldClass}
+              className={field}
             />
           </label>
-          <label className={`${labelClass} min-w-44 flex-1`}>
+          <label className={`${labelClass} min-w-full flex-1 sm:min-w-44`}>
             Type it again
             <input
               type="password"
@@ -359,10 +356,10 @@ export default async function SettingsPage({ searchParams }) {
               autoComplete="new-password"
               required
               minLength={MIN_PASSCODE_LENGTH}
-              className={fieldClass}
+              className={field}
             />
           </label>
-          <SubmitButton pendingLabel="Changing…" className="rounded-sm border border-brand-ink/20 px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1">
+          <SubmitButton pendingLabel="Changing…" className={secondaryButton}>
             Change passcode
           </SubmitButton>
           <SavedNotice key={params?.at} show={params?.saved === "passcode"}>
@@ -370,6 +367,6 @@ export default async function SettingsPage({ searchParams }) {
           </SavedNotice>
         </form>
       </section>
-    </div>
+    </Page>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { quietButton, sectionTitle } from "@/components/ui";
 import { dismissOnboardingChecklistAction } from "@/lib/actions";
 
 const ITEMS = [
@@ -10,25 +11,25 @@ const ITEMS = [
 
 export function OnboardingChecklist() {
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-paper-line bg-background p-4 shadow-[var(--shadow-resting)]">
+    <div className="flex flex-col gap-2 rounded-xl border border-paper-line bg-background p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-brand-ink">Finish setting up</h2>
+          <h2 className={sectionTitle}>Finish setting up</h2>
           <p className="mt-0.5 text-xs text-brand-ink/75">A few things worth doing once, whenever you get a minute:</p>
         </div>
         <form action={dismissOnboardingChecklistAction}>
           <button
             type="submit"
-            className="shrink-0 rounded-sm px-2 py-1 text-xs text-brand-ink/50 transition-colors hover:bg-brand-ink/5 hover:text-brand-ink"
+            className={quietButton}
           >
             Dismiss
           </button>
         </form>
       </div>
-      <ul className="flex flex-col gap-1.5 text-sm">
+      <ul className="-mx-2 flex flex-col text-sm">
         {ITEMS.map((item) => (
           <li key={item.href}>
-            <Link href={item.href} className="text-brand-primary hover:underline">
+            <Link href={item.href} className="block rounded-lg px-2 py-1.5 font-medium text-brand-primary transition-colors hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
               {item.label}
             </Link>
           </li>

@@ -3,6 +3,7 @@ import { LoginSubmitButton } from "@/components/LoginSubmitButton";
 import { getBrandingSettings } from "@/lib/data";
 import { LOGIN_WINDOW_SECONDS } from "@/lib/rateLimit";
 import { safeNextPath } from "@/lib/redirects";
+import { field } from "@/components/ui";
 
 export default async function LoginPage({
   searchParams,
@@ -12,13 +13,13 @@ export default async function LoginPage({
   const { appTitle } = await getBrandingSettings();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--background)] p-4">
+    <div className="flex min-h-full items-center justify-center bg-[var(--background)] p-4">
       <form
         action={loginAction}
-        className="w-full max-w-sm rounded-md border border-paper-line bg-background p-6 shadow-[var(--shadow-resting)]"
+        className="w-full max-w-sm rounded-2xl border border-paper-line bg-background p-6"
       >
         <input type="hidden" name="next" value={next} />
-        <h1 className="text-xl font-bold tracking-tight text-brand-ink">{appTitle}</h1>
+        <h2 className="text-xl font-semibold break-words text-brand-ink">{appTitle}</h2>
         <p className="mt-1 text-sm text-brand-ink/75">Enter the passcode to continue.</p>
 
         <input
@@ -28,7 +29,7 @@ export default async function LoginPage({
           required
           aria-label="Passcode"
           placeholder="Passcode"
-          className="mt-4 w-full rounded-sm border border-brand-ink/20 bg-background px-3 py-2 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
+          className={`mt-4 w-full ${field}`}
         />
 
         {params.error && (

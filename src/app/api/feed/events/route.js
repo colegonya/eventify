@@ -21,8 +21,9 @@ export async function GET(request) {
     getCategories(),
     getBrandingSettings(),
   ]);
-  const overlapping = semesters.filter((s) => s.startDate <= range.to && range.from <= s.endDate);
-  const events = (await Promise.all(overlapping.map((s) => getEvents(s.id)))).flat();
+  // Every semester, not only the ones in range: a retreat filed under fall can
+  // run into January. buildFeedEvents keeps the events that are in range.
+  const events = (await Promise.all(semesters.map((s) => getEvents(s.id)))).flat();
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
 
   return Response.json(

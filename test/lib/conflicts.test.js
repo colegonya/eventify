@@ -37,9 +37,37 @@ describe("computeConflicts", () => {
     expect(conflicts.get("party")).toContainEqual({ otherEventId: "afters", severity: "major" });
   });
 
+  it("catches an event in the middle of a multi-day one, whatever the clock times", () => {
+    const events = [
+      event({ id: "retreat", startDate: "2026-10-30", startTime: "17:00", endDate: "2026-11-01", endTime: "14:00" }),
+      event({ id: "saturday", startDate: "2026-10-31", endDate: "2026-10-31", startTime: "10:00", endTime: "12:00" }),
+      event({ id: "friday-lunch", startTime: "11:00", endTime: "13:00" }),
+      event({ id: "sunday-dinner", startDate: "2026-11-01", endDate: "2026-11-01", startTime: "18:00" }),
+    ];
+
+    const conflicts = computeConflicts(events, "Pike");
+
+    expect(conflicts.get("retreat")).toEqual([{ otherEventId: "saturday", severity: "major" }]);
+  });
+
+  it("catches a party that runs into the next day's early event", () => {
+    const events = [
+      event({ id: "party", startTime: "22:00", endTime: "02:00" }),
+      event({ id: "next", startDate: "2026-10-31", endDate: "2026-10-31", startTime: "01:00" }),
+    ];
+
+    expect(computeConflicts(events, "Pike").get("party")).toEqual([{ otherEventId: "next", severity: "major" }]);
+  });
+
   it("ignores day-only events, which carry no time to compare", () => {
     const events = [event({ id: "a" }), event({ id: "b" })];
 
     expect(computeConflicts(events, "Pike").size).toBe(0);
+  });
+
+  it("treats an event with no host as someone else's instead of failing", () => {
+    const events = [event({ id: "a", startTime: "18:00", host: undefined }), event({ id: "b", startTime: "18:30" })];
+
+    expect(computeConflicts(events, "Pike").get("b")).toEqual([{ otherEventId: "a", severity: "warning" }]);
   });
 });

@@ -295,3 +295,20 @@ describe("varianceCents", async () => {
     expect(varianceCents(10000, 0)).toBeNull();
   });
 });
+
+describe("amounts and percentages as shown", async () => {
+  const { alertMessage, centsToDisplay, sharePct } = await import("@/lib/budget");
+  it("never shows a negative zero", () => {
+    expect(centsToDisplay(-0.4)).toBe("$0.00");
+    expect(centsToDisplay(-0)).toBe("$0.00");
+    expect(centsToDisplay(-150)).toBe("-$1.50");
+  });
+  it("shows a small share as under 1%, not as nothing", () => {
+    expect(sharePct(0.3)).toBe("<1%");
+    expect(sharePct(24.6)).toBe("25%");
+  });
+  it("uses the organization's own word for a semester", () => {
+    const text = alertMessage({ type: "cap-expected" }, "Quarter");
+    expect(text).toBe("Quarter expected spend has gone over the max budget.");
+  });
+});

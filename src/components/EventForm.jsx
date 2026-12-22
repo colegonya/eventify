@@ -20,6 +20,7 @@ import {
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
 import { DEFAULT_LINE_NAME } from "@/lib/constants";
 import { DrinkCalculator } from "@/components/DrinkCalculator";
+import { confirmDeleteButton, field as input, label, secondaryButton } from "@/components/ui";
 
 let nextLineItemKey = 0;
 
@@ -43,6 +44,8 @@ export function EventForm({
   defaultDate,
   maxBudgetCents,
   otherEventsExpectedCents,
+  // False for an event from another semester, whose budget this page hasn't read.
+  showBudgetTotal = true,
   categories,
   categorySpendStats,
   drinkPresets,
@@ -151,9 +154,6 @@ export function EventForm({
   const spentCents = lineItems.reduce((sum, item) => sum + dollarsToCents(item.amount), 0);
   const overExpectedCents = expectedSpendInput ? spentCents - dollarsToCents(expectedSpendInput) : null;
 
-  const input =
-    "rounded-lg border border-transparent bg-brand-ink/5 px-3 py-2 text-base text-brand-ink outline-none sm:text-sm transition-colors placeholder:text-brand-ink/40 focus:border-brand-primary focus:bg-background focus:ring-2 focus:ring-brand-primary/15";
-  const label = "flex flex-col gap-1.5 text-sm text-brand-ink";
   const sublabel = "text-xs font-normal text-brand-ink/75";
   // Title tier, not Label — a fieldset legend names a group of real content,
   // not chrome, so it shouldn't share the small-caps register table headers use.
@@ -271,7 +271,7 @@ export function EventForm({
         </div>
           {event && confirmingDelete && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
+              <span className="min-w-0 text-sm wrap-anywhere text-brand-ink/75">Delete &quot;{event.name}&quot;?</span>
               <button
                 type="button"
                 disabled={isPending}
@@ -289,14 +289,14 @@ export function EventForm({
                     }
                   })
                 }
-                className="rounded-sm bg-red-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
+                className={confirmDeleteButton}
               >
                 {isPending ? "Deleting…" : "Confirm delete"}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
-                className="rounded-sm border border-brand-ink/20 px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1"
+                className={secondaryButton}
               >
                 Cancel
               </button>
@@ -305,14 +305,14 @@ export function EventForm({
         {confirmingDiscard && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
           >
             <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-sm px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
               >
                 Discard
               </button>
@@ -320,7 +320,7 @@ export function EventForm({
                 ref={keepEditingRef}
                 type="button"
                 onClick={() => setConfirmingDiscard(false)}
-                className="rounded-sm border border-brand-ink/20 bg-background px-3 py-1.5 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className={secondaryButton}
               >
                 Keep editing
               </button>
@@ -386,7 +386,7 @@ export function EventForm({
 
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm text-brand-ink">Status</legend>
-        <div className="flex w-full max-w-xs rounded-sm border border-brand-ink/20 p-0.5">
+        <div className="flex w-full max-w-xs rounded-lg bg-brand-ink/5 p-0.5">
           {[
             ["tentative", "Tentative"],
             ["confirmed", "Confirmed"],
@@ -399,7 +399,7 @@ export function EventForm({
                 defaultChecked={(initial?.status ?? "tentative") === value}
                 className="peer sr-only"
               />
-              <span className="block rounded-xs px-3 py-1.5 text-center text-sm text-brand-ink transition-colors peer-checked:bg-brand-primary peer-checked:font-semibold peer-checked:text-brand-primary-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary peer-focus-visible:ring-offset-1">
+              <span className="block rounded-md px-3 py-1.5 text-center text-sm text-brand-ink transition-colors peer-checked:bg-background peer-checked:font-semibold peer-checked:shadow-[var(--shadow-hover)] hover:bg-brand-ink/5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary peer-focus-visible:ring-offset-1">
                 {text}
               </span>
             </label>
@@ -409,10 +409,10 @@ export function EventForm({
 
       {categories.length === 0 ? (
         <p className="text-sm text-red-600">
-          No categories yet — add one from the Categories tab before creating an event.
+          No categories yet. Add one from the Categories tab before creating an event.
         </p>
       ) : (
-        <div className={selectedCategory?.isOtherOrgCategory ? "grid grid-cols-2 gap-4" : "grid gap-4"}>
+        <div className={selectedCategory?.isOtherOrgCategory ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
           <label className={label}>
             Category
             <select
@@ -540,13 +540,13 @@ export function EventForm({
           )}
         </div>
 
-        {expectedSpendInput && (
+        {expectedSpendInput && showBudgetTotal && (
           <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/75">
             {maxBudgetCents > 0 ? (
               <>
                 {thisEventPct}% of the cap. Total with this event: {centsToDisplay(projectedTotalCents)} (
                 {projectedPct}%),{" "}
-                <span className={remainingCents < 0 ? "font-medium text-red-600" : ""}>
+                <span className={remainingCents < 0 ? "font-medium text-red-700" : ""}>
                   {centsToDisplay(Math.abs(remainingCents))} {remainingCents < 0 ? "over the cap" : "left"}
                 </span>
                 .
@@ -561,7 +561,7 @@ export function EventForm({
           <button
             type="button"
             onClick={() => setShowAdditionalDetails((v) => !v)}
-            className="flex w-full items-center justify-between rounded-sm text-sm font-medium text-brand-ink transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+            className="flex w-full items-center justify-between rounded-lg py-1.5 text-sm font-medium text-brand-ink transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
           >
             Co-host share and revenue
             <span className="text-xs font-normal text-brand-ink/75">
@@ -644,7 +644,7 @@ export function EventForm({
                 onClick={() =>
                   setLineItems((items) => items.filter((_, i) => i !== index))
                 }
-                className="h-9 w-9 shrink-0 rounded-sm text-brand-ink/60 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="h-9 w-9 shrink-0 rounded-lg text-brand-ink/60 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
                 ✕
               </button>
@@ -659,7 +659,7 @@ export function EventForm({
                   { key: `new-${nextLineItemKey++}`, name: "", amount: "" },
                 ])
               }
-              className="rounded-sm py-1 text-sm font-medium text-brand-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              className="rounded-lg py-1 text-sm font-medium text-brand-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               + Add line item
             </button>

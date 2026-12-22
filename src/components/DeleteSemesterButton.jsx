@@ -1,13 +1,14 @@
 "use client";
 
 import { SubmitButton } from "@/components/SubmitButton";
+import { deleteButton } from "@/components/ui";
 
 /**
  * Lives inside the semester's edit form and overrides its action via
  * formAction, so it reuses that form's hidden semesterId instead of needing a
  * second nested form (which HTML doesn't allow).
  */
-export function DeleteSemesterButton({ label, action, disabled }) {
+export function DeleteSemesterButton({ label, periodLower, action, disabled }) {
   return (
     <SubmitButton
       intent="delete"
@@ -17,7 +18,7 @@ export function DeleteSemesterButton({ label, action, disabled }) {
       disabled={disabled}
       title={
         disabled
-          ? "You can't delete your only semester. Create another one first."
+          ? `You can't delete your only ${periodLower}. Create another one first.`
           : undefined
       }
       onClick={(e) => {
@@ -26,7 +27,7 @@ export function DeleteSemesterButton({ label, action, disabled }) {
         );
         if (!ok) e.preventDefault();
       }}
-      className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-brand-ink/10 disabled:text-brand-ink/30 disabled:hover:bg-transparent"
+      className={deleteButton}
     >
       Delete
     </SubmitButton>

@@ -8,6 +8,7 @@ import { pastDueMeetingDays, summarizeContacts } from "@/lib/contacts";
 import { useDebouncedAutosave } from "@/components/useDebouncedAutosave";
 import { contactRows } from "@/lib/forms/rowKeys";
 import { AutosaveStatus } from "@/components/AutosaveStatus";
+import { field, panel, removeButton, secondaryButton, sectionTitle } from "@/components/ui";
 
 let nextRowKey = 0;
 
@@ -22,7 +23,7 @@ function PastDueMeetingFlag({ contact, todayISO }) {
   if (days === null) return null;
 
   return (
-    <span className="tabular-figures w-fit rounded-xs bg-brand-accent/35 px-1.5 py-0.5 text-[11px] font-semibold text-brand-accent-deep">
+    <span className="tabular-figures w-fit rounded-md bg-brand-accent/35 px-1.5 py-0.5 text-[11px] font-semibold text-brand-accent-deep">
       Meeting was {days} {days === 1 ? "day" : "days"} ago
     </span>
   );
@@ -56,13 +57,13 @@ export function ContactsTable({
     { rowKey: contactRows },
   );
 
-  const input =
-    "w-full rounded-sm border border-brand-ink/20 bg-background px-2 py-1.5 text-sm text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15";
+  const input = `w-full ${field}`;
 
   const autoResizeNotes = (el) => {
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    // The 2px is the border, which scrollHeight leaves out.
+    el.style.height = `${el.scrollHeight + 2}px`;
   };
 
   const addRow = () =>
@@ -71,6 +72,7 @@ export function ContactsTable({
       {
         key: `new-${nextRowKey++}`,
         id: crypto.randomUUID(),
+        isNew: true,
         semesterId,
         org: "",
         orgGroup: "",
@@ -136,158 +138,115 @@ export function ContactsTable({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {groupOrder.map((org) => {
-          const orgRows = groups.get(org);
-          return (
-            <div
-              key={org}
-              className="rounded-md border border-paper-line bg-background p-4 shadow-[var(--shadow-resting)]"
-            >
-              <span className="inline-block rounded-xs bg-brand-ink/10 px-2 py-1 text-xs font-bold uppercase tracking-wide text-brand-ink">
-                {org}
-              </span>
+      {rows.length === 0 && (
+        <p className={`p-5 text-sm text-brand-ink/75 ${panel}`}>
+          No contacts yet. Add the people you plan with at other orgs, and track who you&apos;ve heard back from.
+        </p>
+      )}
 
-              <div className="mt-3 flex flex-col divide-y divide-paper-line">
-                {orgRows.map((row, rowIndex) => (
-                  <div
-                    key={row.key}
-                    className="flex flex-col gap-2 pt-5 pb-5 first:pt-0 last:pb-0"
-                  >
-                    <input type="hidden" name="contactId" value={row.id} />
+      {/* items-start: a card is as tall as its own contacts, not its neighbor's. */}
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {groupOrder.map((org) => (
+          <section key={org} className={`p-4 ${panel}`}>
+            <h3 className={`wrap-anywhere ${sectionTitle}`}>{org}</h3>
+            <div className="mt-3 flex flex-col divide-y divide-paper-line">
+              {groups.get(org).map((row) => (
+                <div key={row.key} className="flex min-w-0 flex-col gap-2 py-4 first:pt-0 last:pb-0">
+                  <input type="hidden" name="contactId" value={row.id} />
 
-                    {/* The person's own name/role leads each contact block, not
-                        the org field — every block in this card shares the same
-                        org text, so leading with that made every contact look
-                        identical at a glance. Leading with what's actually
-                        different (who they are) is what tells two people apart. */}
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-ink/10 text-[11px] font-semibold text-brand-ink/60"
-                      >
-                        {rowIndex + 1}
-                      </span>
-                      <input
-                        type="text"
-                        name="contactPosition"
-                        defaultValue={row.position}
-                        onChange={remember(row.key, "position")}
-                        aria-label="Contact name or role"
-                        placeholder="Name or role, e.g. Social Chair"
-                        className={`flex-1 rounded-sm border border-brand-ink/20 bg-background px-2 py-1.5 text-[15px] font-semibold text-brand-ink outline-none transition-colors placeholder:text-brand-ink/30 placeholder:font-normal focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeRow(row.key)}
-                        className="shrink-0 text-sm text-brand-ink/75 transition-colors hover:text-brand-primary"
-                      >
-                        Remove
-                      </button>
-                    </div>
-
-                    {/* Hangs everything else that belongs to this contact under
-                        the badge, the way a numbered list item's body indents
-                        under its number — a visual "this is all one person"
-                        boundary the flat field stack didn't have. */}
-                    <div className="ml-8 flex flex-col gap-2">
-                      <input
-                        type="text"
-                        name="contactOrg"
-                        value={row.org}
-                        onChange={(e) => {
-                          const org = e.target.value;
-                          setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, org } : r)));
-                        }}
-                        onBlur={(e) => {
-                          const orgGroup = e.target.value;
-                          setRows((rs) =>
-                            rs.map((r) => (r.key === row.key ? { ...r, orgGroup } : r)),
-                          );
-                        }}
-                        aria-label="Organization"
-                        placeholder="Org, e.g. a partner club or chapter"
-                        className={input}
-                      />
-
-                      {/* Status gets its own full-width row rather than sharing a
-                          two-column row with the phone: the longest option
-                          ("Responded/Meeting Set") doesn't fit in half a card at
-                          any padding. */}
-                      <ContactStatusPicker
-                        name="contactStatus"
-                        value={row.status}
-                        onChange={(status) => {
-                          setRows((rs) =>
-                            rs.map((r) => (r.key === row.key ? { ...r, status } : r)),
-                          );
-                          scheduleSave();
-                        }}
-                      />
-                      <input
-                        type="text"
-                        name="contactPhone"
-                        defaultValue={row.phone}
-                        onChange={(e) => {
-                          e.target.value = formatPhoneInput(e.target.value);
-                          remember(row.key, "phone")(e);
-                        }}
-                        aria-label="Phone number"
-                        placeholder="(555) 555-5555"
-                        className={input}
-                      />
-
-                      <div className="grid grid-cols-2 gap-2 items-start">
-                        <div className="flex flex-col gap-1">
-                          <input
-                            type="date"
-                            name="contactMeetingDate"
-                            // Controlled, unlike the other text fields: the
-                            // overdue flag below reads this value, so it has to
-                            // update as soon as the date changes.
-                            value={row.meetingDate ?? ""}
-                            onChange={(e) => {
-                              const meetingDate = e.target.value || null;
-                              setRows((rs) =>
-                                rs.map((r) => (r.key === row.key ? { ...r, meetingDate } : r)),
-                              );
-                            }}
-                            aria-label="Meeting date"
-                            className={input}
-                          />
-                          <PastDueMeetingFlag contact={row} todayISO={todayISO} />
-                        </div>
-                        <textarea
-                          name="contactNotes"
-                          defaultValue={row.notes}
-                          aria-label="Notes"
-                          placeholder="Notes"
-                          rows={1}
-                          ref={autoResizeNotes}
-                          onInput={(e) => autoResizeNotes(e.currentTarget)}
-                          onChange={remember(row.key, "notes")}
-                          className={`${input} resize-none overflow-hidden leading-snug`}
-                        />
-                      </div>
-                    </div>
+                  {/* The person leads each block. Every block in a card shares
+                      the same org, so leading with that made them all look alike. */}
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      name="contactPosition"
+                      defaultValue={row.position}
+                      onChange={remember(row.key, "position")}
+                      autoFocus={row.isNew && row.orgGroup === ""}
+                      aria-label="Contact name or role"
+                      placeholder="Name or role, e.g. Social Chair"
+                      className={`flex-1 font-semibold placeholder:font-normal ${field}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeRow(row.key)}
+                      aria-label={`Remove ${row.position || "contact"}`}
+                      title="Remove"
+                      className={removeButton}
+                    >
+                      ✕
+                    </button>
                   </div>
-                ))}
-              </div>
+                  <ContactStatusPicker
+                    name="contactStatus"
+                    value={row.status}
+                    onChange={(status) => {
+                      setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, status } : r)));
+                      scheduleSave();
+                    }}
+                  />
+                  <PastDueMeetingFlag contact={row} todayISO={todayISO} />
+                  <input
+                    type="text"
+                    name="contactOrg"
+                    value={row.org}
+                    onChange={remember(row.key, "org")}
+                    onBlur={remember(row.key, "orgGroup")}
+                    aria-label="Organization"
+                    placeholder="Org, e.g. a partner club or chapter"
+                    className={input}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="tel"
+                      name="contactPhone"
+                      defaultValue={row.phone}
+                      onChange={(e) => {
+                        e.target.value = formatPhoneInput(e.target.value);
+                        remember(row.key, "phone")(e);
+                      }}
+                      aria-label="Phone number"
+                      placeholder="(555) 555-5555"
+                      className={input}
+                    />
+                    <input
+                      type="date"
+                      name="contactMeetingDate"
+                      // Controlled, unlike the other text fields: the overdue
+                      // flag above reads this value, so it has to update as
+                      // soon as the date changes.
+                      value={row.meetingDate ?? ""}
+                      onChange={(e) => {
+                        const meetingDate = e.target.value || null;
+                        setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, meetingDate } : r)));
+                      }}
+                      aria-label="Meeting date"
+                      title="Meeting date"
+                      className={input}
+                    />
+                  </div>
+                  <textarea
+                    name="contactNotes"
+                    defaultValue={row.notes}
+                    aria-label="Notes"
+                    placeholder="Notes"
+                    rows={1}
+                    ref={autoResizeNotes}
+                    onInput={(e) => autoResizeNotes(e.currentTarget)}
+                    onChange={remember(row.key, "notes")}
+                    className={`${input} max-h-64 resize-none`}
+                  />
+                </div>
+              ))}
             </div>
-          );
-        })}
+          </section>
+        ))}
       </div>
 
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={addRow}
-          className="self-start text-sm font-medium text-brand-primary hover:underline"
-        >
-          + Add contact
-        </button>
-        <AutosaveStatus {...status} />
-      </div>
+      <button type="button" onClick={addRow} className={`self-start ${secondaryButton}`}>
+        + Add contact
+      </button>
+      <AutosaveStatus {...status} />
     </form>
   );
 }

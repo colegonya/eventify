@@ -5,7 +5,7 @@ import { requireSemesters } from "@/lib/setup";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
 import { resolveSemester } from "@/lib/semesters";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
-import { Masthead } from "@/components/Masthead";
+import { Page } from "@/components/Page";
 import { ContactsTable } from "@/components/ContactsTable";
 import ContactsLoading from "./loading";
 
@@ -37,23 +37,24 @@ async function ContactsContent({ params }) {
   const contacts = await loadContacts(semester.id);
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-1">
-        <Masthead>Contacts</Masthead>
-        <SemesterSwitcher
-          semesters={semesters}
-          selectedId={semester.id}
-          basePath="/contacts"
-          periodLower={words.periodLower}
-          periodPluralLower={words.periodPluralLower}
-        />
-      </div>
+    <Page
+      title="Contacts"
+      actions={
+          <SemesterSwitcher
+            semesters={semesters}
+            selectedId={semester.id}
+            basePath="/contacts"
+            periodLower={words.periodLower}
+            periodPluralLower={words.periodPluralLower}
+          />
+      }
+    >
       <ContactsTable
         key={semester.id}
         semesterId={semester.id}
         contacts={contacts}
         todayISO={todayISO}
       />
-    </div>
+    </Page>
   );
 }

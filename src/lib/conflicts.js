@@ -1,31 +1,35 @@
-import { eventDatesInRange, DEFAULT_DURATION_MINUTES } from "@/lib/dates";
+import { addDays, daysBetween, DEFAULT_DURATION_MINUTES, eventDatesInRange, formatISODate, parseISODate } from "@/lib/dates";
+
+const DAY_MINUTES = 24 * 60;
 
 function timeToMinutes(time) {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 }
 
-function eventInterval(
-  event,
-) {
+/**
+ * When an event runs, in minutes since `originIso`. Counting across days, not
+ * within one, is what lets a retreat from Friday 5 PM to Sunday 2 PM clash with
+ * Saturday morning, and a party until 2 AM with the next day.
+ */
+function eventInterval(event, originIso) {
   // Day-only events (no start time) skip the time-overlap check entirely.
   if (!event.startTime) return null;
-  const start = timeToMinutes(event.startTime);
-  let end = event.endTime
-    ? timeToMinutes(event.endTime)
-    : start + DEFAULT_DURATION_MINUTES;
-  // An explicit end time at or before the start time means the event runs
-  // past midnight (22:00-00:00, say), not backwards — roll it into the next
-  // day so the overlap check still works, matching how the no-end-time
-  // default-duration case above can already exceed a day's 1440 minutes.
-  if (event.endTime && end <= start) {
-    end += 24 * 60;
+  const at = (iso, minutes) => daysBetween(originIso, iso) * DAY_MINUTES + minutes;
+  const start = at(event.startDate, timeToMinutes(event.startTime));
+  if (event.endTime) {
+    const end = at(event.endDate, timeToMinutes(event.endTime));
+    // An end at or before the start means it runs past midnight
+    // (22:00-00:00, say), not backwards.
+    return { start, end: end <= start ? end + DAY_MINUTES : end };
   }
+  // With no end time, a multi-day event runs through its last day.
+  const end = event.endDate > event.startDate ? at(event.endDate, DAY_MINUTES) : start + DEFAULT_DURATION_MINUTES;
   return { start, end };
 }
 
 function isHostChapterEvent(event, chapterName) {
-  return event.host.trim().toLowerCase() === chapterName.trim().toLowerCase();
+  return (event.host ?? "").trim().toLowerCase() === chapterName.trim().toLowerCase();
 }
 
 function intervalsOverlap(
@@ -36,7 +40,7 @@ function intervalsOverlap(
 }
 
 /**
- * Computes same-day time-overlap conflicts.
+ * Computes time-overlap conflicts.
  * Game days are excluded by construction — they're never in `events`.
  * `chapterName` decides which events count as the chapter's own.
  */
@@ -44,11 +48,17 @@ export function computeConflicts(
   events,
   chapterName,
 ) {
+  // Compared only with events on nearby days: each event is listed on its own
+  // days and the day after, since it can run past midnight.
+  const originIso = events.reduce((min, e) => (e.startDate < min ? e.startDate : min), events[0]?.startDate ?? "");
   const byDate = new Map();
   for (const event of events) {
-    for (const date of eventDatesInRange(event.startDate, event.endDate)) {
+    const interval = eventInterval(event, originIso);
+    if (!interval) continue;
+    const dayAfter = formatISODate(addDays(parseISODate(event.endDate), 1));
+    for (const date of eventDatesInRange(event.startDate, dayAfter)) {
       const list = byDate.get(date) ?? [];
-      list.push(event);
+      list.push({ event, interval });
       byDate.set(date, list);
     }
   }
@@ -64,11 +74,8 @@ export function computeConflicts(
   for (const dayEvents of byDate.values()) {
     for (let i = 0; i < dayEvents.length; i++) {
       for (let j = i + 1; j < dayEvents.length; j++) {
-        const a = dayEvents[i];
-        const b = dayEvents[j];
-        const intervalA = eventInterval(a);
-        const intervalB = eventInterval(b);
-        if (!intervalA || !intervalB) continue;
+        const { event: a, interval: intervalA } = dayEvents[i];
+        const { event: b, interval: intervalB } = dayEvents[j];
         if (!intervalsOverlap(intervalA, intervalB)) continue;
 
         const aHost = isHostChapterEvent(a, chapterName);
