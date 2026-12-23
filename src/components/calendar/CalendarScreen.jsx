@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useOptimistic, useRef, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddEventButton } from "@/components/AddEventButton";
 import { EditorProvider } from "@/components/EditorProvider";
@@ -8,13 +8,15 @@ import { MarkersDialog } from "@/components/MarkersDialog";
 import { SemesterSwitcher } from "@/components/SemesterSwitcher";
 import { CalendarGridSkeleton } from "@/components/calendar/CalendarGridSkeleton";
 import { CalendarLink, CalendarNavContext } from "@/components/calendar/CalendarLink";
+import { DayStrip } from "@/components/calendar/DayStrip";
 import { CategoryList, FilterProvider } from "@/components/calendar/FilterProvider";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { MonthView } from "@/components/calendar/MonthView";
+import { SwipePager } from "@/components/calendar/SwipePager";
 import { TimeGridView } from "@/components/calendar/TimeGridView";
 import { centsToDisplay } from "@/lib/budget";
 import { calendarLinks } from "@/lib/calendarNav";
-import { readCalendarParams } from "@/lib/calendarUrl";
+import { isSamePlace, readCalendarParams } from "@/lib/calendarUrl";
 import {
   addDays,
   dayLabel,
@@ -72,13 +74,26 @@ const REFRESH_DELAY_MS = 400;
  * holds every event in the semester, so another month, week or day of it is
  * drawn at once, and the server is asked for newer data behind it. Only another
  * semester has to load, and `target` says where to until it has.
+ *
+ * `params` is where to look for the view. Next.js's own search params are held
+ * up while a refresh is in flight, which used to leave a swipe hanging for as
+ * long as the server took, so `ahead` goes first until they catch up.
  */
 function useCalendarNavigation(semesterId) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [ahead, setAhead] = useState(null);
+  if (ahead && isSamePlace(ahead, searchParams)) setAhead(null);
   const [loading, startTransition] = useTransition();
   const [target, setTarget] = useOptimistic(null);
   const refreshTimer = useRef(null);
   useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  useEffect(() => {
+    // Back and Forward say where to go themselves.
+    const follow = () => setAhead(null);
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
 
   const navigate = useCallback(
     (href) => {
@@ -86,19 +101,23 @@ function useCalendarNavigation(semesterId) {
       const url = new URL(href, window.location.href);
       const sameData = url.pathname === "/calendar" && url.searchParams.get("semester") === semesterId;
       if (sameData && !loading) {
-        if (url.href !== window.location.href) window.history.pushState(null, "", href);
+        if (url.href !== window.location.href) {
+          window.history.pushState(null, "", href);
+          setAhead(url.searchParams);
+        }
         refreshTimer.current = setTimeout(() => router.refresh(), REFRESH_DELAY_MS);
         return;
       }
+      setAhead(null);
       startTransition(() => {
-        if (url.pathname === "/calendar") setTarget(url.search);
+        if (url.pathname === "/calendar") setTarget(url.searchParams);
         router.push(href);
       });
     },
     [router, semesterId, loading, setTarget],
   );
 
-  return { navigate, target, loading: target !== null };
+  return { navigate, params: target ?? ahead ?? searchParams, loading: target !== null };
 }
 
 /** The whole calendar page, from data the server has already read. */
@@ -116,11 +135,10 @@ export function CalendarScreen({
   defaultMonth,
   initialEditorData,
 }) {
-  const searchParams = useSearchParams();
-  const { navigate, target, loading } = useCalendarNavigation(semester.id);
+  const { navigate, params: place, loading } = useCalendarNavigation(semester.id);
   const nav = useMemo(() => ({ navigate, loading }), [navigate, loading]);
 
-  const params = Object.fromEntries(target === null ? searchParams : new URLSearchParams(target));
+  const params = Object.fromEntries(place);
   const { view, month, week: weekAnchor, day } = readCalendarParams(params, defaultMonth);
   const shownSemester = (loading && semesters.find((s) => s.id === params.semester)) || semester;
   // Picking a semester from the list leaves its opening month to the server.
@@ -129,8 +147,9 @@ export function CalendarScreen({
   // The date the screen is "about": where Day and Week open from here.
   const monthAnchor = todayIso.startsWith(month) ? todayIso : `${month}-01`;
   const anchor = view === "day" ? day : view === "week" ? weekAnchor : monthAnchor;
+  // Day view carries the next day too, which only a phone shows.
   const gridDates =
-    view === "day" ? [parseISODate(day)] : view === "week" ? getWeekGridDates(weekAnchor) : getMonthGridDates(month);
+    view === "day" ? [parseISODate(day), addDays(parseISODate(day), 1)] : view === "week" ? getWeekGridDates(weekAnchor) : getMonthGridDates(month);
 
   const { month: monthHref, week: weekHref, day: dayHref } = calendarLinks(semesters, shownSemester);
   const shiftDay = (delta) => formatISODate(addDays(parseISODate(anchor), delta));
@@ -156,7 +175,7 @@ export function CalendarScreen({
     ["month", "Month", monthHref(anchor.slice(0, 7))],
   ];
   const miniMonth = anchor.slice(0, 7);
-  const highlighted = view === "month" ? [] : gridDates.map(formatISODate);
+  const highlighted = view === "month" ? [] : view === "day" ? [day] : gridDates.map(formatISODate);
   const viewProps = { dates: gridDates, todayIso, events, markers, categories, conflicts };
 
   return (
@@ -197,7 +216,17 @@ export function CalendarScreen({
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 md:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1 md:flex-none">
             <h2 className="mr-auto truncate text-lg font-semibold text-brand-ink md:order-last md:mr-0 md:ml-2 md:text-xl">
-              {labelKnown ? toolbar.label : <span aria-hidden className="block h-7 w-36 animate-pulse rounded-md bg-brand-ink/10" />}
+              {!labelKnown ? (
+                <span aria-hidden className="block h-7 w-36 animate-pulse rounded-md bg-brand-ink/10" />
+              ) : view === "day" ? (
+                <>
+                  {/* The strip and the columns name the days on a phone. */}
+                  <span className="md:hidden">{monthLabel(day.slice(0, 7))}</span>
+                  <span className="max-md:hidden">{toolbar.label}</span>
+                </>
+              ) : (
+                toolbar.label
+              )}
             </h2>
             <CalendarLink
               href={toolbar.today}
@@ -214,7 +243,7 @@ export function CalendarScreen({
           </div>
 
           <div className="flex w-full items-center gap-2 md:ml-auto md:w-auto">
-            <div className="w-28 shrink-0 md:w-auto [&>select]:w-full">
+            <div className="w-[8.25rem] shrink-0 md:w-auto [&>select]:w-full">
               <SemesterSwitcher
                 semesters={semesters}
                 selectedId={shownSemester.id}
@@ -229,7 +258,7 @@ export function CalendarScreen({
                   key={key}
                   href={href}
                   aria-current={view === key ? "true" : undefined}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:px-3 ${
+                  className={`flex-1 rounded-md px-1 py-1.5 text-center text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:px-3 ${
                     view === key ? "bg-background font-semibold text-brand-ink shadow-[var(--shadow-hover)]" : "text-brand-ink/75 hover:text-brand-ink"
                   }`}
                 >
@@ -254,13 +283,29 @@ export function CalendarScreen({
           </div>
         </div>
 
-        {loading ? (
-          <CalendarGridSkeleton />
-        ) : view === "month" ? (
-          <MonthView key={month} month={month} {...viewProps} />
-        ) : (
-          <TimeGridView key={view} {...viewProps} />
+        {view === "day" && (
+          <DayStrip
+            day={day}
+            todayIso={todayIso}
+            dayHref={dayHref}
+            onPrevious={() => navigate(dayHref(shiftDay(-7)))}
+            onNext={() => navigate(dayHref(shiftDay(7)))}
+          />
         )}
+        <SwipePager
+          pageKey={`${view} ${view === "month" ? month : anchor}`}
+          onPrevious={() => navigate(toolbar.prev)}
+          onNext={() => navigate(toolbar.next)}
+          slides={view === "month" ? undefined : view}
+        >
+          {loading ? (
+            <CalendarGridSkeleton />
+          ) : view === "month" ? (
+            <MonthView key={month} month={month} {...viewProps} />
+          ) : (
+            <TimeGridView key={view} dayView={view === "day"} {...viewProps} />
+          )}
+        </SwipePager>
       </div>
 
       <AddEventButton

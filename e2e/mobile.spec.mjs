@@ -28,3 +28,176 @@ test("on a phone, the event editor fits the screen and Save is reachable without
   const [form, button] = await Promise.all([dialog.locator("form").boundingBox(), remove.boundingBox()]);
   expect(button.x + button.width).toBeLessThanOrEqual(form.x + form.width);
 });
+
+/** A real finger, through the browser's own input, so scrolling competes for it. */
+async function startSwipe(page, { from, to, y = 300, endY = y }) {
+  const client = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x: from, y }]);
+  for (let step = 1; step <= 8; step++) {
+    await send("touchMove", [{ x: from + ((to - from) * step) / 8, y: y + ((endY - y) * step) / 8 }]);
+  }
+  return {
+    async lift() {
+      await send("touchEnd", []);
+      await client.detach();
+    },
+  };
+}
+
+async function swipe(page, path) {
+  const finger = await startSwipe(page, path);
+  await finger.lift();
+}
+
+const heading = (page, name) => page.getByRole("heading", { level: 2, name });
+
+test("on a phone, swiping turns the month, and scrolling or tapping doesn't", async ({ page }) => {
+  await page.goto("/calendar?month=2027-03");
+  await expect(heading(page, "March 2027")).toBeVisible();
+  await swipe(page, { from: 300, to: 80 });
+  await expect(heading(page, "April 2027")).toBeVisible();
+  await swipe(page, { from: 80, to: 300 });
+  await expect(heading(page, "March 2027")).toBeVisible();
+  // From the list of the day's events, which scrolls by itself.
+  await swipe(page, { from: 300, to: 80, y: 620 });
+  await expect(heading(page, "April 2027")).toBeVisible();
+
+  await swipe(page, { from: 200, to: 170, y: 400, endY: 200 });
+  await page.getByRole("button", { name: "Show 2027-04-14" }).tap();
+  await expect(page.getByText("Wednesday, April 14")).toBeVisible();
+  await expect(heading(page, "April 2027")).toBeVisible();
+});
+
+test("on a phone, Day view shows two days, Week view all seven, and both swipe", async ({ page }) => {
+  await page.goto("/calendar?view=day&day=2027-03-10");
+  const column = (iso) => page.getByRole("button", { name: `Add event on ${iso}` });
+  await expect(heading(page, "March 2027")).toBeVisible();
+  await expect(column("2027-03-10")).toBeInViewport();
+  await expect(column("2027-03-11")).toBeInViewport();
+
+  // Partway through a swipe the days have moved and the hours haven't.
+  const hour = page.locator("#calendar-grid").getByText("10 AM", { exact: true });
+  const left = async (locator) => (await locator.boundingBox()).x;
+  const before = { hour: await left(hour), first: await left(column("2027-03-10")), day: await left(column("2027-03-11")) };
+  const finger = await startSwipe(page, { from: 300, to: 200, y: 450 });
+  expect(await left(hour)).toBe(before.hour);
+  expect(await left(column("2027-03-11"))).toBeCloseTo(before.day - 100, 0);
+
+  // Letting go moves one day: the second becomes the first.
+  await finger.lift();
+  await expect(column("2027-03-12")).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => left(column("2027-03-11"))).toBeCloseTo(before.first, 0);
+  await swipe(page, { from: 80, to: 300, y: 450 });
+  await expect.poll(() => left(column("2027-03-10"))).toBeCloseTo(before.first, 0);
+
+  // The strip goes to any day of the week, and swipes a week at a time.
+  const [monday, sunday] = ["Monday, March 8", "Sunday, March 14"].map((name) => page.getByRole("link", { name }));
+  expect(await left(monday)).toBeLessThan(20);
+  expect(await left(sunday)).toBeGreaterThan(300);
+  await page.getByRole("link", { name: "Saturday, March 13" }).tap();
+  await expect(column("2027-03-14")).toBeInViewport();
+  const strip = await page.getByRole("link", { name: "Wednesday, March 10" }).boundingBox();
+  await swipe(page, { from: 300, to: 80, y: strip.y + strip.height / 2 });
+  await expect(column("2027-03-20")).toBeInViewport();
+
+  await page.goto("/calendar?view=week&week=2027-03-10");
+  await expect(heading(page, "Mar 8 - 14, 2027")).toBeVisible();
+  for (const iso of ["2027-03-08", "2027-03-14"]) await expect(column(iso)).toBeInViewport({ ratio: 1 });
+  const week = { hour: await left(hour), monday: await left(column("2027-03-08")), sunday: await left(column("2027-03-14")) };
+
+  // The hours stay still here too, and nothing scrolls sideways under the swipe.
+  const push = () => page.locator("#calendar-grid").evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  const drag = await startSwipe(page, { from: 300, to: 200, y: 450 });
+  await push();
+  expect(await left(hour)).toBe(week.hour);
+  expect(await left(column("2027-03-14"))).toBeCloseTo(week.sunday - 100, 0);
+  await drag.lift();
+  await push();
+  await expect(heading(page, "Mar 15 - 21, 2027")).toBeVisible();
+  expect(await left(hour)).toBe(week.hour);
+  await expect.poll(() => left(column("2027-03-15"))).toBeCloseTo(week.monday, 0);
+  await swipe(page, { from: 80, to: 300, y: 450 });
+  await expect(heading(page, "Mar 8 - 14, 2027")).toBeVisible();
+  await expect.poll(() => left(column("2027-03-08"))).toBeCloseTo(week.monday, 0);
+});
+
+test("on a phone, a day swipe held and let go lands at once, even while the server is slow", async ({ page }) => {
+  // The Saturday before a week that crosses into April.
+  await page.goto("/calendar?view=day&day=2027-03-27");
+  const column = (iso) => page.getByRole("button", { name: `Add event on ${iso}` });
+  const left = async (iso) => Math.round((await column(iso).boundingBox()).x);
+  await expect(column("2027-03-27")).toBeInViewport({ ratio: 1 });
+  const rest = [await left("2027-03-27"), await left("2027-03-28")];
+
+  const lands = async (first, second, name) => {
+    // Well short of the second a swipe waits before giving up.
+    await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName(name, { timeout: 500 });
+    await expect.poll(async () => [await left(first), await left(second)]).toEqual(rest);
+  };
+  const holdAndLetGo = async (path) => {
+    const finger = await startSwipe(page, { y: 450, ...path });
+    await page.waitForTimeout(600);
+    await finger.lift();
+  };
+
+  // Every answer from the server waits, so the refresh after the first swipe
+  // is still going during all the others.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  const refreshing = page.waitForRequest((request) => request.url().includes("_rsc="));
+  await swipe(page, { from: 300, to: 180, y: 450 });
+  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
+  await refreshing;
+
+  const forward = { from: 300, to: 160 };
+  const back = { from: 100, to: 240 };
+  await holdAndLetGo(forward);
+  await lands("2027-03-29", "2027-03-30", "Monday, March 29");
+  await holdAndLetGo(back); // Into the week before.
+  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
+  await holdAndLetGo(back);
+  await lands("2027-03-27", "2027-03-28", "Saturday, March 27");
+  await holdAndLetGo({ from: 300, to: 260 }); // Too short to turn.
+  await lands("2027-03-27", "2027-03-28", "Saturday, March 27");
+
+  for (let i = 0; i < 4; i++) await swipe(page, { ...forward, y: 450 });
+  await lands("2027-03-31", "2027-04-01", "Wednesday, March 31");
+  await holdAndLetGo(forward); // Into the next month.
+  await lands("2027-04-01", "2027-04-02", "Thursday, April 1");
+  await expect(heading(page, "April 2027")).toBeVisible();
+
+  release();
+  await page.waitForTimeout(500);
+  await lands("2027-04-01", "2027-04-02", "Thursday, April 1");
+  await page.goBack();
+  await lands("2027-03-31", "2027-04-01", "Wednesday, March 31");
+});
+
+test("on a phone, the day grid can't scroll sideways out of step with the strip", async ({ page }) => {
+  await page.goto("/calendar?view=day&day=2027-04-30");
+  const grid = page.locator("#calendar-grid");
+  const left = async (iso) => Math.round((await page.getByRole("button", { name: `Add event on ${iso}` }).boundingBox()).x);
+  await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName("Friday, April 30");
+  const rest = [await left("2027-04-30"), await left("2027-05-01")];
+
+  // An iPhone scrolled the hidden days into view itself, by exactly one day.
+  const push = () => grid.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await push();
+  expect(await grid.evaluate((el) => el.scrollLeft)).toBe(0);
+  expect([await left("2027-04-30"), await left("2027-05-01")]).toEqual(rest);
+
+  const finger = await startSwipe(page, { from: 350, to: 60, y: 450 });
+  await push();
+  await finger.lift();
+  await push();
+  await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName("Saturday, May 1");
+  await expect.poll(async () => [await left("2027-05-01"), await left("2027-05-02")]).toEqual(rest);
+});

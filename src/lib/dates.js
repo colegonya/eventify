@@ -47,14 +47,17 @@ export function monthLabel(yearMonth) {
   return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
-/** Sun-Sat week grid covering the given month, padded with adjacent-month days. */
+/** How far into its Mon-Sun week a date is: 0 on a Monday, 6 on a Sunday. */
+const daysSinceMonday = (date) => (date.getUTCDay() + 6) % 7;
+
+/** Mon-Sun week grid covering the given month, padded with adjacent-month days. */
 export function getMonthGridDates(yearMonth) {
   const { year, month } = parseYearMonth(yearMonth);
   const firstOfMonth = new Date(Date.UTC(year, month - 1, 1));
   const lastOfMonth = new Date(Date.UTC(year, month, 0));
 
-  const gridStart = addDays(firstOfMonth, -firstOfMonth.getUTCDay());
-  const daysAfterLast = 6 - lastOfMonth.getUTCDay();
+  const gridStart = addDays(firstOfMonth, -daysSinceMonday(firstOfMonth));
+  const daysAfterLast = 6 - daysSinceMonday(lastOfMonth);
   const gridEnd = addDays(lastOfMonth, daysAfterLast);
 
   const dates = [];
@@ -64,10 +67,10 @@ export function getMonthGridDates(yearMonth) {
   return dates;
 }
 
-/** The seven Sun-Sat dates of the week containing the given ISO date. */
+/** The seven Mon-Sun dates of the week containing the given ISO date. */
 export function getWeekGridDates(iso) {
   const anchor = parseISODate(iso);
-  const weekStart = addDays(anchor, -anchor.getUTCDay());
+  const weekStart = addDays(anchor, -daysSinceMonday(anchor));
   const dates = [];
   for (let i = 0; i < 7; i++) {
     dates.push(addDays(weekStart, i));
@@ -85,7 +88,7 @@ const SHORT_MONTH_NAMES = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/** Human label for the Sun-Sat week containing the given ISO date, e.g. "Aug 23 - 29, 2026". */
+/** Human label for the Mon-Sun week containing the given ISO date, e.g. "Aug 24 - 30, 2026". */
 export function weekLabel(iso) {
   const dates = getWeekGridDates(iso);
   const start = dates[0];
@@ -112,6 +115,12 @@ const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "
 export function dayLabel(iso) {
   const date = parseISODate(iso);
   return `${WEEKDAY_NAMES[date.getUTCDay()]}, ${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
+}
+
+/** "Fri, Dec 18", for a column on a phone. */
+export function shortDayLabel(iso) {
+  const date = parseISODate(iso);
+  return `${WEEKDAY_NAMES[date.getUTCDay()].slice(0, 3)}, ${SHORT_MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
 export function isSameMonth(date, yearMonth) {

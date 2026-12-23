@@ -58,33 +58,38 @@ describe("shiftYearMonth", () => {
 });
 
 describe("getMonthGridDates", () => {
-  it("pads a month out to whole Sun-Sat weeks", () => {
-    // September 2026 starts on a Tuesday, so the grid opens on Aug 30.
+  it("pads a month out to whole Mon-Sun weeks", () => {
+    // September 2026 starts on a Tuesday, so the grid opens on Aug 31.
     const dates = getMonthGridDates("2026-09");
 
-    expect(formatISODate(dates[0])).toBe("2026-08-30");
-    expect(dates[0].getUTCDay()).toBe(0);
-    expect(dates[dates.length - 1].getUTCDay()).toBe(6);
+    expect(formatISODate(dates[0])).toBe("2026-08-31");
+    expect(dates[0].getUTCDay()).toBe(1);
+    expect(dates[dates.length - 1].getUTCDay()).toBe(0);
     expect(dates.length % 7).toBe(0);
   });
 
   it("adds no padding to a month that already fills its weeks", () => {
-    // February 2026 runs Sun Feb 1 through Sat Feb 28: exactly four weeks.
-    const dates = getMonthGridDates("2026-02");
+    // February 2027 runs Mon Feb 1 through Sun Feb 28: exactly four weeks.
+    const dates = getMonthGridDates("2027-02");
 
     expect(dates.length).toBe(28);
-    expect(formatISODate(dates[0])).toBe("2026-02-01");
-    expect(formatISODate(dates[27])).toBe("2026-02-28");
+    expect(formatISODate(dates[0])).toBe("2027-02-01");
+    expect(formatISODate(dates[27])).toBe("2027-02-28");
   });
 });
 
 describe("week grids", () => {
-  it("returns the Sun-Sat week containing a date", () => {
+  it("returns the Mon-Sun week containing a date", () => {
     const dates = getWeekGridDates("2026-09-16");
 
     expect(dates.length).toBe(7);
-    expect(formatISODate(dates[0])).toBe("2026-09-13");
-    expect(formatISODate(dates[6])).toBe("2026-09-19");
+    expect(formatISODate(dates[0])).toBe("2026-09-14");
+    expect(formatISODate(dates[6])).toBe("2026-09-20");
+  });
+
+  it("keeps a Sunday in the week it ends", () => {
+    expect(formatISODate(getWeekGridDates("2026-09-20")[0])).toBe("2026-09-14");
+    expect(formatISODate(getWeekGridDates("2026-09-21")[0])).toBe("2026-09-21");
   });
 
   it("shifts by whole weeks", () => {
@@ -93,9 +98,9 @@ describe("week grids", () => {
   });
 
   it("labels a week, spelling out the parts that actually change", () => {
-    expect(weekLabel("2026-09-16")).toBe("Sep 13 - 19, 2026");
-    expect(weekLabel("2026-10-01")).toBe("Sep 27 - Oct 3, 2026");
-    expect(weekLabel("2026-12-31")).toBe("Dec 27, 2026 - Jan 2, 2027");
+    expect(weekLabel("2026-09-16")).toBe("Sep 14 - 20, 2026");
+    expect(weekLabel("2026-10-01")).toBe("Sep 28 - Oct 4, 2026");
+    expect(weekLabel("2026-12-31")).toBe("Dec 28, 2026 - Jan 3, 2027");
   });
 });
 

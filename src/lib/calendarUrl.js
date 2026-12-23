@@ -46,6 +46,11 @@ export function buildCalendarHref(
   return query ? `/calendar?${query}` : "/calendar";
 }
 
+/** Whether two sets of query params show the same part of the calendar. */
+export function isSamePlace(a, b) {
+  return NAV_KEYS.every((key) => a.get(key) === b.get(key));
+}
+
 /**
  * The calendar's view from its query params, with anything unusable replaced
  * by the default. Links get truncated or mangled when they're pasted into
