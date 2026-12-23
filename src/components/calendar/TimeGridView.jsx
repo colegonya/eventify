@@ -120,16 +120,22 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
   const columns = dayView
     ? "grid-cols-[3.5rem_repeat(4,calc((100%-3.5rem)/2))] md:grid-cols-[3.5rem_minmax(0,1fr)]"
     : "grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] md:grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
-  const dayColumn = (iso) => (dayView ? `max-md:-translate-x-full ${iso === shown[0] ? "" : "md:hidden"}` : "");
+  const dayColumn = (iso) => (dayView ? `max-md:transform-[translateX(-100%)] ${iso === shown[0] ? "" : "md:hidden"}` : "");
 
   return (
     <div className="flex min-h-0 flex-1">
       <div
         id="calendar-grid"
         ref={scroller}
+        onScroll={(e) => {
+          // For browsers too old to know overflow-x: clip.
+          if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
+        }}
         className="swipes-sideways min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
-        <div className={`grid ${columns}`}>
+        {/* Clipped here, so the days waiting either side give the scroller
+            nothing to scroll sideways to. An iPhone does even when it's hidden. */}
+        <div className={`grid overflow-x-clip ${columns}`}>
           {/* Day names and the all-day row stay put while the hours scroll. */}
           <div className="sticky top-0 left-0 z-30 row-span-1 flex items-end justify-end border-b border-paper-line bg-background px-1.5 py-1 text-[10px] text-brand-ink/70">
             all-day

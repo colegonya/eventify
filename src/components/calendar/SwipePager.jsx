@@ -26,7 +26,7 @@ function dayColumns(pane) {
   const all = [...pane.querySelectorAll("[data-day-column]")].filter((column) => column.offsetWidth > 0);
   if (all.length === 0) return null;
   const rest = window.matchMedia("(min-width: 768px)").matches ? "0%" : "-100%";
-  const at = (x) => `calc(${rest} + ${x}px)`;
+  const at = (x) => `translateX(calc(${rest} + ${x}px))`;
   const { width } = all[0].getBoundingClientRect();
   return {
     width,
@@ -34,11 +34,11 @@ function dayColumns(pane) {
     offset: () => all[0].getBoundingClientRect().left - all[0].parentElement.getBoundingClientRect().left
       - all[0].offsetLeft - (rest === "0%" ? 0 : -width),
     stop: () => all.forEach((column) => column.getAnimations().forEach((animation) => animation.cancel())),
-    hold: (x) => all.forEach((column) => (column.style.translate = at(x))),
+    hold: (x) => all.forEach((column) => (column.style.transform = at(x))),
     slideFrom: (x) =>
       all.forEach((column) => {
-        column.style.translate = "";
-        slide(column, [{ translate: at(x) }, { translate: at(0) }]);
+        column.style.transform = "";
+        slide(column, [{ transform: at(x) }, { transform: at(0) }]);
       }),
   };
 }

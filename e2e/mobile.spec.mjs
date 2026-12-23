@@ -165,3 +165,24 @@ test("on a phone, a day swipe held and let go lands at once, even while the serv
   await page.goBack();
   await lands("2027-03-31", "2027-04-01", "Wednesday, March 31");
 });
+
+test("on a phone, the day grid can't scroll sideways out of step with the strip", async ({ page }) => {
+  await page.goto("/calendar?view=day&day=2027-04-30");
+  const grid = page.locator("#calendar-grid");
+  const left = async (iso) => Math.round((await page.getByRole("button", { name: `Add event on ${iso}` }).boundingBox()).x);
+  await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName("Friday, April 30");
+  const rest = [await left("2027-04-30"), await left("2027-05-01")];
+
+  // An iPhone scrolled the hidden days into view itself, by exactly one day.
+  const push = () => grid.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await push();
+  expect(await grid.evaluate((el) => el.scrollLeft)).toBe(0);
+  expect([await left("2027-04-30"), await left("2027-05-01")]).toEqual(rest);
+
+  const finger = await startSwipe(page, { from: 350, to: 60, y: 450 });
+  await push();
+  await finger.lift();
+  await push();
+  await expect(page.locator('[aria-current="date"]')).toHaveAccessibleName("Saturday, May 1");
+  await expect.poll(async () => [await left("2027-05-01"), await left("2027-05-02")]).toEqual(rest);
+});
