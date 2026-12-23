@@ -19,17 +19,18 @@ const slide = (element, keyframes) => {
 };
 
 /**
- * The day columns, and how to place them `x` pixels from where they rest. On a
- * phone they rest one column to the left, which keeps yesterday out of sight.
+ * The day columns, and how to place them `x` pixels from where they rest. Day
+ * view on a phone rests one column to the left, which keeps yesterday out of
+ * sight. `span` is how far a swipe can pull them: one day, or the whole week.
  */
-function dayColumns(pane) {
+function dayColumns(pane, slides) {
   const all = [...pane.querySelectorAll("[data-day-column]")].filter((column) => column.offsetWidth > 0);
   if (all.length === 0) return null;
-  const rest = window.matchMedia("(min-width: 768px)").matches ? "0%" : "-100%";
+  const rest = slides === "week" || window.matchMedia("(min-width: 768px)").matches ? "0%" : "-100%";
   const at = (x) => `translateX(calc(${rest} + ${x}px))`;
   const { width } = all[0].getBoundingClientRect();
   return {
-    width,
+    span: slides === "week" ? width * 7 : width,
     /** Where a slide that's still running has got to. */
     offset: () => all[0].getBoundingClientRect().left - all[0].parentElement.getBoundingClientRect().left
       - all[0].offsetLeft - (rest === "0%" ? 0 : -width),
@@ -40,6 +41,9 @@ function dayColumns(pane) {
         column.style.transform = "";
         slide(column, [{ transform: at(x) }, { transform: at(0) }]);
       }),
+    // What's in the columns, not the columns: a see-through heading would show
+    // the hours scrolled up behind it.
+    fadeIn: () => all.forEach((column) => [...column.children].forEach((child) => slide(child, [{ opacity: 0.3, offset: 0 }]))),
   };
 }
 
@@ -48,10 +52,11 @@ function dayColumns(pane) {
  * a month, week or day. `pageKey` names the page on screen. The page follows
  * the finger, and the next one slides in from the side it was pulled from.
  *
- * With `slidesDays` only the day columns move, and the hours beside them stay
- * put. The neighboring days are already drawn, so a day comes in as one strip.
+ * When `slides` is "day" or "week", only the day columns move and the hours
+ * beside them stay put. The neighboring days are already drawn, so a day comes
+ * in as one strip. A week fades in as it slides, like a month.
  */
-export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, className = "min-h-0 flex-1", children }) {
+export function SwipePager({ pageKey, onPrevious, onNext, slides, className = "min-h-0 flex-1", children }) {
   const frame = useRef(null);
   const pane = useRef(null);
   const touch = useRef(null);
@@ -64,10 +69,15 @@ export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, cl
     turned.current = null;
     clearTimeout(giveUp.current);
     if (!turn) return;
-    if (slidesDays) {
-      // The columns have moved along by one, so start one back from there.
-      const days = dayColumns(pane.current);
-      days?.slideFrom(turn.shift + turn.direction * days.width);
+    if (slides) {
+      const days = dayColumns(pane.current, slides);
+      if (slides === "week") {
+        days?.slideFrom(turn.direction * days.span * 0.6);
+        days?.fadeIn();
+      } else {
+        // The columns have moved along by one, so start one back from there.
+        days?.slideFrom(turn.shift + turn.direction * days.span);
+      }
       return;
     }
     pane.current.getAnimations().forEach((animation) => animation.cancel());
@@ -75,7 +85,7 @@ export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, cl
       { transform: `translateX(${turn.direction * 60}%)`, opacity: 0.3 },
       { transform: "none", opacity: 1 },
     ]);
-  }, [pageKey, slidesDays]);
+  }, [pageKey, slides]);
 
   const start = (e) => {
     if (e.touches.length > 1) return settle();
@@ -100,15 +110,15 @@ export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, cl
           return;
         }
         current.sideways = true;
-        current.days = slidesDays ? dayColumns(pane.current) : null;
+        current.days = slides ? dayColumns(pane.current, slides) : null;
         current.from = current.days?.offset() ?? 0;
         current.days?.stop();
       }
       if (e.cancelable) e.preventDefault();
       current.dx = dx;
       if (current.days) {
-        const { width } = current.days;
-        current.shift = Math.max(-width, Math.min(width, current.from + dx));
+        const { span } = current.days;
+        current.shift = Math.max(-span, Math.min(span, current.from + dx));
         current.days.hold(current.shift);
       } else {
         pane.current.style.transform = `translateX(${dx}px)`;
@@ -116,7 +126,7 @@ export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, cl
     };
     element.addEventListener("touchmove", move, { passive: false });
     return () => element.removeEventListener("touchmove", move);
-  }, [slidesDays]);
+  }, [slides]);
 
   /** Lets go of the page, which eases back unless another replaces it. */
   const settle = () => {
@@ -139,7 +149,7 @@ export function SwipePager({ pageKey, onPrevious, onNext, slidesDays = false, cl
     const speed = distance / Math.max(1, e.timeStamp - current.at);
     if (distance < TURN_PX && !(distance > FLICK_PX && speed > FLICK_SPEED)) return settle();
     // Days stay where the finger left them until the next one takes over.
-    if (days) {
+    if (days && slides === "day") {
       touch.current = null;
       giveUp.current = setTimeout(() => {
         turned.current = null;

@@ -296,7 +296,7 @@ export function CalendarScreen({
           pageKey={`${view} ${view === "month" ? month : anchor}`}
           onPrevious={() => navigate(toolbar.prev)}
           onNext={() => navigate(toolbar.next)}
-          slidesDays={view === "day"}
+          slides={view === "month" ? undefined : view}
         >
           {loading ? (
             <CalendarGridSkeleton />

@@ -18,8 +18,8 @@ test("in Week view the small month looks ahead, and picking a date goes to its w
   await page.goto("/calendar?view=week&week=2027-03-10");
   await page.getByRole("button", { name: "Forward one month" }).click();
   await expect(page.getByRole("link", { name: "April 2027" })).toBeVisible();
-  await expect(heading(page, "Mar 7 - 13, 2027")).toBeVisible();
+  await expect(heading(page, "Mar 8 - 14, 2027")).toBeVisible();
 
   await page.getByRole("link", { name: "Wednesday, April 14" }).click();
-  await expect(heading(page, "Apr 11 - 17, 2027")).toBeVisible();
+  await expect(heading(page, "Apr 12 - 18, 2027")).toBeVisible();
 });

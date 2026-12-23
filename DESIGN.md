@@ -123,7 +123,7 @@ Geist throughout. Hierarchy comes from size and weight.
 - **Autosaved pages:** no Save button. A small pill at the bottom says Saving, Saved, or what's missing.
 - **Contact status:** a pale red, amber or green field with a dot and the words.
 - **Budget chart:** a ring with a list of names, amounts and percentages beside it. Nothing is shown only on hover.
-- **Calendar:** a one-day timed event is a dot, a time and a name. All-day and multi-day events are solid bars, on one row across the week. Tentative events have a dashed outline. Conflicts keep the category color and add a red or amber triangle. A day too full to show everything ends in "+N more", which opens that day.
+- **Calendar:** weeks start on Monday everywhere. A one-day timed event is a dot, a time and a name. All-day and multi-day events are solid bars, on one row across the week. Tentative events have a dashed outline. Conflicts keep the category color and add a red or amber triangle. A day too full to show everything ends in "+N more", which opens that day.
 
 ## Loading
 

@@ -44,7 +44,7 @@ export function MiniMonth({ month, view, todayIso, highlighted, semesters, semes
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-xs">
-        {["S", "M", "T", "W", "T", "F", "S"].map((letter, i) => (
+        {["M", "T", "W", "T", "F", "S", "S"].map((letter, i) => (
           <span key={i} aria-hidden className="py-1 text-[11px] font-semibold text-brand-ink/70">
             {letter}
           </span>

@@ -92,6 +92,9 @@ test("on a phone, Day view shows two days, Week view all seven, and both swipe",
   await expect.poll(() => left(column("2027-03-10"))).toBeCloseTo(before.first, 0);
 
   // The strip goes to any day of the week, and swipes a week at a time.
+  const [monday, sunday] = ["Monday, March 8", "Sunday, March 14"].map((name) => page.getByRole("link", { name }));
+  expect(await left(monday)).toBeLessThan(20);
+  expect(await left(sunday)).toBeGreaterThan(300);
   await page.getByRole("link", { name: "Saturday, March 13" }).tap();
   await expect(column("2027-03-14")).toBeInViewport();
   const strip = await page.getByRole("link", { name: "Wednesday, March 10" }).boundingBox();
@@ -99,12 +102,24 @@ test("on a phone, Day view shows two days, Week view all seven, and both swipe",
   await expect(column("2027-03-20")).toBeInViewport();
 
   await page.goto("/calendar?view=week&week=2027-03-10");
-  await expect(heading(page, "Mar 7 - 13, 2027")).toBeVisible();
-  for (const iso of ["2027-03-07", "2027-03-13"]) await expect(column(iso)).toBeInViewport({ ratio: 1 });
-  await swipe(page, { from: 300, to: 80, y: 450 });
-  await expect(heading(page, "Mar 14 - 20, 2027")).toBeVisible();
+  await expect(heading(page, "Mar 8 - 14, 2027")).toBeVisible();
+  for (const iso of ["2027-03-08", "2027-03-14"]) await expect(column(iso)).toBeInViewport({ ratio: 1 });
+  const week = { hour: await left(hour), monday: await left(column("2027-03-08")), sunday: await left(column("2027-03-14")) };
+
+  // The hours stay still here too, and nothing scrolls sideways under the swipe.
+  const push = () => page.locator("#calendar-grid").evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  const drag = await startSwipe(page, { from: 300, to: 200, y: 450 });
+  await push();
+  expect(await left(hour)).toBe(week.hour);
+  expect(await left(column("2027-03-14"))).toBeCloseTo(week.sunday - 100, 0);
+  await drag.lift();
+  await push();
+  await expect(heading(page, "Mar 15 - 21, 2027")).toBeVisible();
+  expect(await left(hour)).toBe(week.hour);
+  await expect.poll(() => left(column("2027-03-15"))).toBeCloseTo(week.monday, 0);
   await swipe(page, { from: 80, to: 300, y: 450 });
-  await expect(heading(page, "Mar 7 - 13, 2027")).toBeVisible();
+  await expect(heading(page, "Mar 8 - 14, 2027")).toBeVisible();
+  await expect.poll(() => left(column("2027-03-08"))).toBeCloseTo(week.monday, 0);
 });
 
 test("on a phone, a day swipe held and let go lands at once, even while the server is slow", async ({ page }) => {
@@ -146,9 +161,9 @@ test("on a phone, a day swipe held and let go lands at once, even while the serv
   const back = { from: 100, to: 240 };
   await holdAndLetGo(forward);
   await lands("2027-03-29", "2027-03-30", "Monday, March 29");
-  await holdAndLetGo(back);
-  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
   await holdAndLetGo(back); // Into the week before.
+  await lands("2027-03-28", "2027-03-29", "Sunday, March 28");
+  await holdAndLetGo(back);
   await lands("2027-03-27", "2027-03-28", "Saturday, March 27");
   await holdAndLetGo({ from: 300, to: 260 }); // Too short to turn.
   await lands("2027-03-27", "2027-03-28", "Saturday, March 27");

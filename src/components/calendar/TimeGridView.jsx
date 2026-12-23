@@ -145,7 +145,7 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
             return (
               <div
                 key={iso}
-                data-day-column={dayView ? "" : undefined}
+                data-day-column
                 data-today={today && !offscreen(iso) ? "" : undefined}
                 inert={offscreen(iso)}
                 {...drop(iso)}
@@ -226,7 +226,7 @@ export function TimeGridView({ dayView, dates, todayIso, events, markers, catego
           {isos.map((iso) => (
             <div
               key={iso}
-              data-day-column={dayView ? "" : undefined}
+              data-day-column
               inert={offscreen(iso)}
               {...drop(iso)}
               onClick={(e) => {
