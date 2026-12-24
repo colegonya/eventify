@@ -6,7 +6,7 @@ What you call yourselves and what you call a term are yours to set: "Chapter" an
 
 ## Features
 
-- **Calendar**: month, week and day views with quick add, category filters, a phone layout, and conflict detection that flags same-day time overlaps by severity.
+- **Calendar**: month, week and day views with quick add, one-click copies of past events, category filters, a phone layout, and conflict detection that flags same-day time overlaps by severity.
 - **Budget**: running totals (Expected Spend, Actual Spend) against a semester cap, entered per event. There's also an equipment wishlist that carries unbought items forward from one semester to the next.
 - **Categories**: event categories (Mixer, Formal, Philanthropy, etc.) are data you own, not hardcoded. Add, edit, recolor, or delete them from the Categories tab without touching any code.
 - **Drink & supply calculator**: per-event cost estimates, with an "Autofill" button that pulls from editable presets per category. The whole catalog — drink groups, items, prices — is yours to edit from the Drinks tab.

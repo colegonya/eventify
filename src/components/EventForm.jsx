@@ -12,6 +12,7 @@ import {
 } from "@/lib/budget";
 import {
   addDays,
+  dayLabel,
   daysBetween,
   DEFAULT_DURATION_MINUTES,
   formatISODate,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/dates";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/money";
 import { DEFAULT_LINE_NAME } from "@/lib/constants";
+import { semesterForCopy } from "@/lib/duplicateEvent";
 import { DrinkCalculator } from "@/components/DrinkCalculator";
 import { confirmDeleteButton, field as input, label, secondaryButton } from "@/components/ui";
 
@@ -37,9 +39,11 @@ const snapshot = (form) =>
 
 export function EventForm({
   semesterId,
+  semesters = [],
   chapterName,
   event,
-  // What was typed into quick add before "More options".
+  // What was typed into quick add before "More options", or the event being
+  // duplicated (see duplicateDraft).
   draft = null,
   defaultDate,
   maxBudgetCents,
@@ -51,6 +55,7 @@ export function EventForm({
   drinkPresets,
   drinkItemGroups,
   onClose,
+  onDuplicate,
   // Close unless there are edits, in which case ask first. Escape and a
   // click outside go through this too, via setCloseGuard.
   onRequestClose = onClose,
@@ -66,14 +71,20 @@ export function EventForm({
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  // What to do once the edits are discarded: "close" or "duplicate".
+  const [confirmingDiscard, setConfirmingDiscard] = useState(null);
   const formRef = useRef(null);
   const openedAs = useRef(null);
   const keepEditingRef = useRef(null);
   const nameRef = useRef(null);
   const endDateRef = useRef(null);
-  const lastStartDate = useRef(event?.startDate ?? defaultDate);
+  const startDateRef = useRef(null);
   const initial = event ?? draft;
+  const isCopy = !event && Boolean(draft?.isCopy);
+  // A copy starts with no date, so it can't be saved on top of the original.
+  const initialStartDate = isCopy ? "" : (event?.startDate ?? defaultDate);
+  const lastStartDate = useRef(initialStartDate);
+  const [copyDate, setCopyDate] = useState("");
 
   // Moving the start date takes the end date with it, so a one-day event stays
   // one day and a longer one keeps its length.
@@ -81,30 +92,37 @@ export function EventForm({
     // A year that is still being typed reads as 0002, 0020 and so on.
     if (!startDate || startDate < "1000") return;
     const end = endDateRef.current;
-    if (end.value && lastStartDate.current) {
+    const endFor = (length) => formatISODate(addDays(parseISODate(startDate), length));
+    if (isCopy && !lastStartDate.current) {
+      // The copy's first date: it runs as long as the original did.
+      if (!end.value) end.value = endFor(draft.lengthDays);
+    } else if (end.value && lastStartDate.current) {
       const length = daysBetween(lastStartDate.current, end.value);
-      if (length >= 0) end.value = formatISODate(addDays(parseISODate(startDate), length));
+      if (length >= 0) end.value = endFor(length);
     }
     lastStartDate.current = startDate;
   };
 
-  // A new event starts in the Name box. A frame later, so the dialog has
-  // already noted what to hand focus back to on close.
+  // A new event starts in the Name box, and a copy on the date it needs. A
+  // frame later, so the dialog has already noted what to hand focus back to on
+  // close.
   useEffect(() => {
     if (event) return;
-    const frame = requestAnimationFrame(() => nameRef.current?.focus());
+    const frame = requestAnimationFrame(() => (isCopy ? startDateRef : nameRef).current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [event]);
+  }, [event, isCopy]);
+
+  // True, and asks, if there are edits to lose.
+  const askBeforeDiscarding = (next) => {
+    if (!formRef.current || snapshot(formRef.current) === openedAs.current) return false;
+    setConfirmingDiscard(next);
+    return true;
+  };
 
   useEffect(() => {
     // A typed title carried over from quick add is already worth asking about.
-    openedAs.current = draft?.name ? null : snapshot(formRef.current);
-    const guard = () => {
-      if (!formRef.current || snapshot(formRef.current) === openedAs.current) return false;
-      setConfirmingDiscard(true);
-      return true;
-    };
-    setCloseGuard?.(guard);
+    openedAs.current = draft?.name && !draft.isCopy ? null : snapshot(formRef.current);
+    setCloseGuard?.(() => askBeforeDiscarding("close"));
     return () => setCloseGuard?.(null);
   }, [setCloseGuard, draft]);
 
@@ -122,23 +140,38 @@ export function EventForm({
     draft ? draft.expectedSpend : centsToDollarsInput(event?.expectedSpendCents ?? null),
   );
   const [hostShareInput, setHostShareInput] = useState(
-    event?.hostShareFraction != null ? String(Math.round(event.hostShareFraction * 100)) : "",
+    initial?.hostShareFraction != null ? String(Math.round(initial.hostShareFraction * 100)) : "",
   );
   const [revenueInput, setRevenueInput] = useState(
-    centsToDollarsInput(event?.revenueCents ?? null),
+    centsToDollarsInput(initial?.revenueCents ?? null),
   );
   const [actualRevenueInput, setActualRevenueInput] = useState(
     centsToDollarsInput(event?.actualRevenueCents ?? null),
   );
-  const [showAdditionalDetails, setShowAdditionalDetails] = useState(
-    Boolean(event?.hostShareFraction != null || event?.revenueCents != null),
-  );
-
   const selectedCategory = categories.find((c) => c.id === categoryId);
+  const countsRevenue = selectedCategory?.netsRevenue ?? false;
+  const [showAdditionalDetails, setShowAdditionalDetails] = useState(
+    Boolean(initial?.hostShareFraction != null || (countsRevenue && initial?.revenueCents != null)),
+  );
+  // Amounts the category doesn't count. Their boxes are hidden, not emptied.
+  const keptRevenue = countsRevenue
+    ? []
+    : [
+        [revenueInput, "expected"],
+        [actualRevenueInput, "collected"],
+      ].filter(([amount]) => dollarsToCents(amount) > 0);
+
+  const shownSemester = semesters.find((s) => s.id === semesterId);
+  const copySemester = isCopy && shownSemester ? semesterForCopy(semesters, shownSemester, copyDate) : null;
+  const savesElsewhere = Boolean(copySemester) && copySemester.id !== semesterId;
+  const copyOutsideDates =
+    Boolean(copySemester && copyDate) &&
+    !savesElsewhere &&
+    (copyDate < copySemester.startDate || copyDate > copySemester.endDate);
   const categoryStats = categorySpendStats[categoryId];
 
   const thisEventExpectedCents = computeContribution({
-    netsRevenue: selectedCategory?.netsRevenue ?? false,
+    netsRevenue: countsRevenue,
     expectedSpendCents: dollarsToCents(expectedSpendInput),
     actualSpendCents: 0,
     hostShareFraction: hostShareInput ? Number(hostShareInput) / 100 : null,
@@ -221,8 +254,15 @@ export function EventForm({
         startTransition(async () => {
           try {
             const result = await saveEventAction(formData);
-            if (result?.ok) onClose();
-            else setFormError(result?.error ?? "The event wasn't saved. Try again.");
+            if (result?.ok) {
+              onClose();
+              // The copy is usually months from what's on screen.
+              if (isCopy) {
+                toast.success(
+                  `Added "${formData.get("name")}" on ${dayLabel(startDate)}${savesElsewhere ? ` in ${copySemester.label}` : ""}`,
+                );
+              }
+            } else setFormError(result?.error ?? "The event wasn't saved. Try again.");
           } catch {
             setFormError("The event wasn't saved. Check your connection and try again.");
           }
@@ -230,29 +270,42 @@ export function EventForm({
       }}
       className="mx-auto flex min-h-full max-w-4xl flex-col gap-5 rounded-t-2xl bg-background px-4 pb-8 shadow-[var(--shadow-overlay)] md:min-h-0 md:rounded-2xl md:px-7 md:pb-7"
     >
-      <input type="hidden" name="semesterId" value={semesterId} />
+      <input type="hidden" name="semesterId" value={copySemester?.id ?? semesterId} />
       {event && <input type="hidden" name="id" value={event.id} />}
 
       <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 rounded-t-2xl border-b border-paper-line bg-background px-4 py-3 md:-top-4 md:-mx-7 md:px-7">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={onRequestClose}
             aria-label="Close"
-            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-lg text-brand-ink/75 transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-brand-ink/75 transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             ✕
           </button>
-          <h2 id="event-editor-title" className="text-base font-semibold text-brand-ink">
-            {event ? "Edit Event" : "Add Event"}
+          <h2 id="event-editor-title" className="min-w-0 truncate text-base font-semibold text-brand-ink">
+            {event ? "Edit Event" : isCopy ? "Duplicate Event" : "Add Event"}
           </h2>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            {event && onDuplicate && !confirmingDelete && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  if (!askBeforeDiscarding("duplicate")) onDuplicate(event);
+                }}
+                aria-label="Duplicate event"
+                className="rounded-lg px-2 py-2 text-sm text-brand-ink transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary disabled:opacity-60 sm:px-3"
+              >
+                Duplicate
+              </button>
+            )}
             {event && !confirmingDelete && (
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
                 aria-label="Delete event"
-                className="rounded-lg px-3 py-2 text-sm text-brand-ink transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="rounded-lg px-2 py-2 text-sm text-brand-ink transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary sm:px-3"
               >
                 <span className="sm:hidden">Delete</span>
                 <span className="hidden sm:inline">Delete event</span>
@@ -264,7 +317,7 @@ export function EventForm({
                 disabled={isPending || categories.length === 0}
                 className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-ink transition-all duration-150 hover:brightness-110 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:opacity-60 sm:px-6"
               >
-                {isPending ? "Saving…" : "Save event"}
+                {isPending ? "Saving…" : <>Save<span className="max-sm:sr-only"> event</span></>}
               </button>
             )}
           </div>
@@ -307,19 +360,20 @@ export function EventForm({
             role="alert"
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
           >
-            <span className="text-sm font-medium text-brand-ink">Discard your changes?</span>
+            <span className="text-sm font-medium text-brand-ink">{confirmingDiscard === "duplicate" ? "Duplicate without your unsaved changes?" : "Discard your changes?"}
+            </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={confirmingDiscard === "duplicate" ? () => onDuplicate(event) : onClose}
                 className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
               >
-                Discard
+                {confirmingDiscard === "duplicate" ? "Discard and duplicate" : "Discard"}
               </button>
               <button
                 ref={keepEditingRef}
                 type="button"
-                onClick={() => setConfirmingDiscard(false)}
+                onClick={() => setConfirmingDiscard(null)}
                 className={secondaryButton}
               >
                 Keep editing
@@ -348,6 +402,12 @@ export function EventForm({
         />
       </label>
 
+      {isCopy && (
+        <p className="-mt-2 text-sm text-brand-ink/75">
+          Pick a date for the copy. Actual spending, revenue collected and budget approval start fresh.
+        </p>
+      )}
+
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
       <fieldset className="flex min-w-0 flex-col gap-3">
@@ -358,10 +418,15 @@ export function EventForm({
             Start date
             <input
               type="date"
+              ref={startDateRef}
               name="startDate"
               required
-              defaultValue={event?.startDate ?? defaultDate}
-              onChange={(e) => moveEndDateWith(e.target.value)}
+              defaultValue={initialStartDate}
+              onChange={(e) => {
+                moveEndDateWith(e.target.value);
+                // Skips a year that is still being typed, as above.
+                if (isCopy) setCopyDate(e.target.value < "1000" ? "" : e.target.value);
+              }}
               className={`min-w-0 ${input}`}
             />
           </label>
@@ -382,6 +447,16 @@ export function EventForm({
           Times are optional. A blank end time means {DEFAULT_DURATION_MINUTES / 60} hours. Set an end date only for
           multi-day events.
         </p>
+        {savesElsewhere && (
+          <p role="status" className="text-sm font-medium text-brand-ink">
+            This date is in {copySemester.label}, so the copy goes on that calendar and budget.
+          </p>
+        )}
+        {copyOutsideDates && (
+          <p role="status" className="text-sm font-medium text-brand-ink">
+            This date is outside {copySemester.label}, but the copy will count toward its budget.
+          </p>
+        )}
       </fieldset>
 
       <fieldset className="min-w-0">
@@ -423,6 +498,8 @@ export function EventForm({
                 const nextCategoryId = e.target.value;
                 setCategoryId(nextCategoryId);
                 const nextCategory = categories.find((c) => c.id === nextCategoryId);
+                // A kept amount starts counting again, so show it.
+                if (nextCategory?.netsRevenue && revenueInput) setShowAdditionalDetails(true);
                 // Host only means anything for another org's category (whose
                 // org hosted it). Keep it in sync so it can't silently go stale.
                 if (nextCategory?.isOtherOrgCategory) {
@@ -464,7 +541,7 @@ export function EventForm({
 
       <label className={label}>
         Notes
-        <textarea name="notes" rows={4} defaultValue={event?.notes} className={input} />
+        <textarea name="notes" rows={4} defaultValue={initial?.notes} className={input} />
       </label>
         </div>
 
@@ -540,7 +617,7 @@ export function EventForm({
           )}
         </div>
 
-        {expectedSpendInput && showBudgetTotal && (
+        {expectedSpendInput && showBudgetTotal && !savesElsewhere && (
           <div className="tabular-figures -mt-2 px-1 text-xs text-brand-ink/75">
             {maxBudgetCents > 0 ? (
               <>
@@ -563,7 +640,7 @@ export function EventForm({
             onClick={() => setShowAdditionalDetails((v) => !v)}
             className="flex w-full items-center justify-between rounded-lg py-1.5 text-sm font-medium text-brand-ink transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
           >
-            Co-host share and revenue
+            {countsRevenue ? "Co-host share and revenue" : "Co-host share"}
             <span className="text-xs font-normal text-brand-ink/75">
               {showAdditionalDetails ? "Hide" : "Show"}
             </span>
@@ -589,20 +666,22 @@ export function EventForm({
                 className={input}
               />
             </label>
-            <label className={label}>
-              Revenue ($) <span className={sublabel}>(whole event, revenue-netting categories only)</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                onWheel={ignoreWheel}
-                step="0.01"
-                min="0"
-                name="revenue"
-                value={revenueInput}
-                onChange={(e) => setRevenueInput(e.target.value)}
-                className={input}
-              />
-            </label>
+            {countsRevenue && (
+              <label className={label}>
+                Revenue ($) <span className={sublabel}>(whole event)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  onWheel={ignoreWheel}
+                  step="0.01"
+                  min="0"
+                  name="revenue"
+                  value={revenueInput}
+                  onChange={(e) => setRevenueInput(e.target.value)}
+                  className={input}
+                />
+              </label>
+            )}
           </div>
         </div>
 
@@ -679,21 +758,35 @@ export function EventForm({
           </div>
         </div>
 
-        <label className={label}>
-          Revenue collected ($)
-          <input
-            type="number"
-            inputMode="decimal"
-            onWheel={ignoreWheel}
-            step="0.01"
-            min="0"
-            name="actualRevenue"
-            value={actualRevenueInput}
-            onChange={(e) => setActualRevenueInput(e.target.value)}
-            className={input}
-          />
-          <span className={sublabel}>Whole event. Leave blank to use expected revenue once the event has passed.</span>
-        </label>
+        {countsRevenue ? (
+          <label className={label}>
+            Revenue collected ($)
+            <input
+              type="number"
+              inputMode="decimal"
+              onWheel={ignoreWheel}
+              step="0.01"
+              min="0"
+              name="actualRevenue"
+              value={actualRevenueInput}
+              onChange={(e) => setActualRevenueInput(e.target.value)}
+              className={input}
+            />
+            <span className={sublabel}>Whole event. Leave blank to use expected revenue once the event has passed.</span>
+          </label>
+        ) : (
+          <>
+            <input type="hidden" name="revenue" value={revenueInput} />
+            <input type="hidden" name="actualRevenue" value={actualRevenueInput} />
+            {keptRevenue.length > 0 && (
+              <p className={sublabel}>
+                {selectedCategory?.label ?? "This category"} doesn&apos;t count revenue. The{" "}
+                {keptRevenue.map(([amount, kind]) => `${centsToDisplay(dollarsToCents(amount))} ${kind}`).join(" and ")}{" "}
+                saved here is kept, and counts again if you pick a category that does.
+              </p>
+            )}
+          </>
+        )}
       </fieldset>
       </div>
     </form>
