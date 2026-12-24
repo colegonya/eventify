@@ -51,10 +51,12 @@ test("on a phone, every button in an event's header fits on one row", async ({ p
   const event = await eventNamed(name);
   await page.goto(`/calendar?semester=${event.semesterId}&event=${event.id}`);
 
-  const boxes = [];
-  for (const button of ["Close", "Duplicate event", "Delete event", "Save event"]) {
-    boxes.push(await dialog.getByRole("button", { name: button }).boundingBox());
-  }
+  await expect(dialog.getByRole("button", { name: "Duplicate event" })).toBeVisible();
+  // All in one frame: the dialog slides up as it opens.
+  const boxes = await dialog.getByRole("button", { name: /^(Close|Duplicate event|Delete event|Save event)$/ }).evaluateAll(
+    (buttons) => buttons.map((button) => button.getBoundingClientRect().toJSON()),
+  );
+  expect(boxes).toHaveLength(4);
   const middles = boxes.map((b) => b.y + b.height / 2);
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
   const save = boxes.at(-1);
