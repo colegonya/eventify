@@ -1,4 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { isoDaysFromToday, testRedis, uniqueName } from "./support.mjs";
+
+async function eventNamed(name) {
+  const redis = testRedis();
+  for (const key of await redis.keys("v2:events:*")) {
+    const found = Object.values((await redis.hgetall(key)) ?? {}).find((e) => e.name === name);
+    if (found) return found;
+  }
+  throw new Error(`No saved event named ${name}`);
+}
 
 test("the calendar and budget load at phone size", async ({ page }) => {
   await page.goto("/calendar");
@@ -27,6 +37,28 @@ test("on a phone, the event editor fits the screen and Save is reachable without
   await remove.scrollIntoViewIfNeeded();
   const [form, button] = await Promise.all([dialog.locator("form").boundingBox(), remove.boundingBox()]);
   expect(button.x + button.width).toBeLessThanOrEqual(form.x + form.width);
+});
+
+test("on a phone, every button in an event's header fits on one row", async ({ page }) => {
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Add event", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const name = uniqueName("E2E Phone header");
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByLabel("Start date").fill(isoDaysFromToday(0));
+  await dialog.getByRole("button", { name: "Save event" }).click();
+  await expect(dialog).toBeHidden();
+  const event = await eventNamed(name);
+  await page.goto(`/calendar?semester=${event.semesterId}&event=${event.id}`);
+
+  const boxes = [];
+  for (const button of ["Close", "Duplicate event", "Delete event", "Save event"]) {
+    boxes.push(await dialog.getByRole("button", { name: button }).boundingBox());
+  }
+  const middles = boxes.map((b) => b.y + b.height / 2);
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+  const save = boxes.at(-1);
+  expect(save.x + save.width).toBeLessThanOrEqual(375);
 });
 
 /** A real finger, through the browser's own input, so scrolling competes for it. */

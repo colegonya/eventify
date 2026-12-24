@@ -184,6 +184,7 @@ export function CalendarScreen({
       events={events}
       chapterName={chapterName}
       semesterId={semester.id}
+      semesters={semesters}
       maxBudgetCents={semester.maxBudgetCents}
       month={month}
       categories={categories}
