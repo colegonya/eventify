@@ -31,7 +31,6 @@ import {
   saveCategoryChanges,
   getCategories,
   dismissOnboardingChecklist,
-  getEditorSupportingData,
 } from "@/lib/data";
 import { daysBetween, isValidTimeZone } from "@/lib/dates";
 import { shiftEvent } from "@/lib/calendarEvents";
@@ -58,8 +57,6 @@ import { parseSemesterNotesForm } from "@/lib/forms/semesterNotes";
 import { parseDrinkGroupsForm, parseDrinkPresetsForm, parseNewDrinkItem } from "@/lib/forms/drinks";
 import { BRAND_COLOR_VARS, DEFAULT_TIME_ZONE } from "@/lib/config";
 import { isHexColor } from "@/lib/color";
-import { computeCategorySpendStats, computeEquipmentContribution } from "@/lib/budget";
-import { equipmentItemsForSemester } from "@/lib/equipment";
 
 // A list editor sends only its changed rows, so the per-request row limit no
 // longer caps the stored list. This does: new rows can't take a list past it.
@@ -108,30 +105,6 @@ export async function signOutAction() {
   await requireSession();
   (await cookies()).delete(AUTH_COOKIE_NAME);
   redirect("/login");
-}
-
-// Called directly from EditorProvider (a client component) when the event
-// editor dialog opens, the same way DayCell calls moveEventAction directly —
-// not tied to a <form>. Computes the editor's supporting figures server-side
-// (categorySpendStats, equipmentExpectedCents) rather than shipping every
-// semester's raw event history to the client to recompute them there.
-export async function getEditorSupportingDataAction(semesterId) {
-  await requireSession();
-  // The semester list comes from the server, not the caller, so this can only
-  // ever read real semesters' events.
-  const semesterIds = (await getSemesters()).map((s) => s.id);
-  const { drinkPresets, drinkItemGroups, equipmentItems, allEvents } = await getEditorSupportingData(
-    semesterId,
-    semesterIds,
-  );
-
-  const categorySpendStats = Object.fromEntries(computeCategorySpendStats(allEvents));
-  const equipmentExpectedCents = equipmentItemsForSemester(equipmentItems, semesterId).reduce(
-    (sum, item) => sum + computeEquipmentContribution(item).expectedContributionCents,
-    0,
-  );
-
-  return { drinkPresets, drinkItemGroups, categorySpendStats, equipmentExpectedCents };
 }
 
 /**

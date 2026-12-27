@@ -7,7 +7,9 @@ import { equipmentItemsForSemester } from "@/lib/equipment";
 import { todayInTimeZone } from "@/lib/dates";
 import { prefetchForSemester } from "@/lib/semesterPrefetch";
 import { landingMonth, resolveSemester } from "@/lib/semesters";
-import { getEditorSupportingDataAction } from "@/lib/actions";
+import { loadEditorData } from "@/lib/editorData";
+import { renderStamp } from "@/lib/renderStamp";
+import { FreshOnArrival } from "@/components/FreshOnArrival";
 import { CalendarScreen } from "@/components/calendar/CalendarScreen";
 
 export default async function CalendarPage({
@@ -47,7 +49,7 @@ export default async function CalendarPage({
       loadGrid(semester.id),
       getEventsForSemesters(neighborSemesters(semesters, semester).map((s) => s.id)),
       getBrandingSettings(),
-      mightOpenEditorOnLoad ? getEditorSupportingDataAction(semester.id) : Promise.resolve(null),
+      mightOpenEditorOnLoad ? loadEditorData(semester.id) : Promise.resolve(null),
     ]);
   // Shown on the calendar, but each still belongs to its own semester: its
   // budget, and where an edit is saved.
@@ -60,19 +62,21 @@ export default async function CalendarPage({
   ).expectedSpendCents;
 
   return (
-    <CalendarScreen
-      events={events}
-      markers={markers}
-      categories={categories}
-      conflicts={conflicts}
-      chapterName={chapterName}
-      words={words}
-      plannedCents={plannedCents}
-      semesters={semesters}
-      semester={semester}
-      todayIso={todayIso}
-      defaultMonth={landingMonth(semester, todayIso)}
-      initialEditorData={initialEditorData}
-    />
+    <FreshOnArrival stamp={renderStamp()} keepMounted>
+      <CalendarScreen
+        events={events}
+        markers={markers}
+        categories={categories}
+        conflicts={conflicts}
+        chapterName={chapterName}
+        words={words}
+        plannedCents={plannedCents}
+        semesters={semesters}
+        semester={semester}
+        todayIso={todayIso}
+        defaultMonth={landingMonth(semester, todayIso)}
+        initialEditorData={initialEditorData}
+      />
+    </FreshOnArrival>
   );
 }

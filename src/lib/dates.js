@@ -161,11 +161,17 @@ export function isRealYearMonth(value) {
 
 export const isTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+// Every request checks the same saved zone, and checking means building a
+// formatter, so the last one that passed is remembered.
+let lastValidTimeZone = null;
+
 /** Whether a string is an IANA time zone this runtime knows, like "America/Los_Angeles". */
 export function isValidTimeZone(timeZone) {
   if (typeof timeZone !== "string" || !timeZone) return false;
+  if (timeZone === lastValidTimeZone) return true;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });
+    lastValidTimeZone = timeZone;
     return true;
   } catch {
     return false;

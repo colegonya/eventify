@@ -70,6 +70,7 @@ How the suite is laid out:
 - `accessibility.spec.mjs` runs axe on every page and fails on any problem it finds.
 - `awkward-data.spec.mjs` fills every page with the longest names and biggest amounts the app accepts, and fails if anything runs off the side at laptop, tablet or phone size. Add a page to its list when you add one to the app.
 - `skeletons.spec.mjs` holds back a page's data and checks that its skeleton has the same title and first row of panels as the page.
+- `instant-tabs.spec.mjs` holds back the server and checks that tabs and the event editor still open, and that a page loaded ahead can't overwrite another officer's change.
 - `saved-data.spec.mjs` saves each kind of record through the browser, then checks the record in Redis and the page after a reload.
 - `concurrent-edits.spec.mjs` opens the same page as two officers in two browser contexts and has each edit a different row, the case where one save used to erase the other.
 - In CI, the `e2e` job runs the integration tests first, then this suite, alongside `check`, and uploads the HTML report as the `playwright-report` artifact. Open it to see failure screenshots and traces.

@@ -44,7 +44,11 @@ test.afterAll(async () => {
   await redis.del(`v2:events:${TIDY.id}`, `v2:contacts:${TIDY.id}`);
 });
 
-/** Holds back page data until released. Prefetches go through: they carry the skeleton. */
+/**
+ * Holds back page data until released, the copies the tabs load ahead included,
+ * the way a click straight after a slow page load would find them. Prefetches
+ * of a page's outline go through: they carry the skeleton.
+ */
 async function holdPages(page) {
   let release;
   const held = new Promise((resolve) => (release = resolve));
@@ -74,16 +78,14 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   for (const name of PAGES) {
     test(`the ${name} skeleton matches the page: ${size}`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
+      const release = await holdPages(page);
       await page.goto(`/calendar?semester=${TIDY.id}`);
-      await page.waitForLoadState("networkidle");
       const nav = page.getByRole("navigation").filter({ visible: true });
       const link = nav.getByRole("link", { name, exact: true });
       if (!(await link.count())) await nav.getByText("More").click();
       // The skeleton comes with the prefetch, which starts once the link shows.
       await expect(link).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(300);
-      const release = await holdPages(page);
+      await page.waitForTimeout(700);
       await link.click();
 
       const skeleton = page.locator(`[data-skeleton="${name}"]`);
