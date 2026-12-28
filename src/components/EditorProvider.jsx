@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { computeSemesterBudget } from "@/lib/budget";
 import { buildCalendarHref } from "@/lib/calendarUrl";
 import { shiftEvent } from "@/lib/calendarEvents";
+import { duplicateDraft } from "@/lib/duplicateEvent";
 import { daysBetween } from "@/lib/dates";
 import { moveEventAction } from "@/lib/actions";
 import { useModalDialog } from "@/components/useModalDialog";
@@ -103,6 +104,7 @@ export function EditorProvider({
   events,
   chapterName,
   semesterId,
+  semesters,
   maxBudgetCents,
   month,
   categories,
@@ -142,8 +144,8 @@ export function EditorProvider({
     [writeParams],
   );
 
-  // What the quick-add box is holding, and what "More options" hands on to
-  // the full editor. Neither belongs in the URL.
+  // What the quick-add box is holding, and what "More options" or "Duplicate"
+  // hands on to the full editor. Neither belongs in the URL.
   const [quick, setQuick] = useState(null);
   const [draft, setDraft] = useState(null);
   const openQuick = useCallback((next) => setQuick(next), []);
@@ -165,6 +167,15 @@ export function EditorProvider({
         setDraft(values);
         writeParams({ event: null, new: "1", date: values.startDate }, true);
       });
+    },
+    [writeParams],
+  );
+
+  // Takes the original's place in the history, so Back still closes the editor.
+  const duplicate = useCallback(
+    (event) => {
+      setDraft(duplicateDraft(event));
+      writeParams({ event: null, new: "1", date: null }, false);
     },
     [writeParams],
   );
@@ -348,6 +359,7 @@ export function EditorProvider({
               <EventForm
                 key={eventId ?? "new"}
                 semesterId={editorSemesterId}
+                semesters={semesters}
                 chapterName={chapterName}
                 event={editingEvent}
                 draft={editingEvent ? null : draft}
@@ -360,6 +372,7 @@ export function EditorProvider({
                 drinkPresets={editorData.drinkPresets}
                 drinkItemGroups={editorData.drinkItemGroups}
                 onClose={close}
+                onDuplicate={duplicate}
                 onRequestClose={requestClose}
                 setCloseGuard={setCloseGuard}
               />
