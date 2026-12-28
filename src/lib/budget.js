@@ -317,3 +317,10 @@ export function varianceCents(expectedCents, actualCents) {
   if (!actualCents || actualCents <= 0) return null;
   return expectedCents - actualCents;
 }
+
+// Whether the payments on a line already cover what was expected. A line with
+// nothing expected or nothing paid still has something left to record.
+export function isPaidInFull(expectedCents, actualCents) {
+  if (expectedCents === null || expectedCents === undefined) return false;
+  return actualCents > 0 && actualCents >= expectedCents;
+}

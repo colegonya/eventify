@@ -15,6 +15,7 @@ import {
   isExpectedSpendPending,
   capSharePct,
   varianceCents,
+  isPaidInFull,
   isExcludedFromBudgetTotal,
 } from "@/lib/budget";
 import { equipmentItemsForSemester } from "@/lib/equipment";
@@ -166,6 +167,7 @@ async function BudgetContent({ params }) {
           ? centsToDisplay(contribution.baseActualCents)
           : "—",
       varianceCents: varianceCents(share.expectedCents, share.actualCents),
+      isPaid: isPaidInFull(event.expectedSpendCents, contribution?.baseActualCents ?? 0),
     };
   });
   rows.sort(compareRows(eventSort, (a, b) => a.event.startDate.localeCompare(b.event.startDate), (row) => ({
@@ -393,6 +395,7 @@ async function BudgetContent({ params }) {
                       eventName={row.event.name}
                       expectedCents={row.event.expectedSpendCents}
                       isShared={row.share.isShared}
+                      isPaid={row.isPaid}
                     />
                   </td>
                   <td className="p-3 wrap-anywhere text-brand-ink/75">
@@ -486,6 +489,7 @@ async function BudgetContent({ params }) {
                 eventName={row.event.name}
                 expectedCents={row.event.expectedSpendCents}
                 isShared={row.share.isShared}
+                isPaid={row.isPaid}
               />
             </div>
           ))}

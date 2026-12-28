@@ -10,7 +10,7 @@ const inputClass = `tabular-figures ${field}`;
  * Quick entry on a budget row: add a payment or change the expected amount
  * without leaving the page. Anything else stays in the event editor.
  */
-export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isShared }) {
+export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isShared, isPaid }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
@@ -46,10 +46,12 @@ export function RecordSpend({ semesterId, eventId, eventName, expectedCents, isS
             setOpen(true);
             setSaved(false);
           }}
-          aria-label={`Record spend for ${eventName}`}
-          className={textButton}
+          aria-label={`${isPaid ? "Add payment" : "Record spend"} for ${eventName}`}
+          // A paid row keeps a way in for another payment, without reading
+          // like something is still missing.
+          className={isPaid ? `${quietButton} -mx-2 px-2! py-1.5! text-xs!` : textButton}
         >
-          + Record spend
+          {isPaid ? "Add payment" : "+ Record spend"}
         </button>
         {saved && (
           <span role="status" className="text-sm font-medium text-green-800">

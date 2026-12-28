@@ -312,3 +312,16 @@ describe("amounts and percentages as shown", async () => {
     expect(text).toBe("Quarter expected spend has gone over the max budget.");
   });
 });
+
+describe("isPaidInFull", async () => {
+  const { isPaidInFull } = await import("@/lib/budget");
+  it("is true once payments reach or pass the expected figure", () => {
+    expect(isPaidInFull(14300, 14300)).toBe(true);
+    expect(isPaidInFull(14300, 15000)).toBe(true);
+  });
+  it("is false with a balance left, nothing paid or nothing expected", () => {
+    expect(isPaidInFull(14300, 10000)).toBe(false);
+    expect(isPaidInFull(0, 0)).toBe(false);
+    expect(isPaidInFull(null, 5000)).toBe(false);
+  });
+});
