@@ -64,7 +64,7 @@ test("a multi-day event stays on one unbroken row in Month and Week view", async
   await page.goto(`/calendar?semester=${SEMESTER.id}&view=week&week=2031-03-27`);
   await expectOneBar(page.locator('.event-hover[title^="E2E Retreat"]'));
 
-  // The long name mustn't push Sunday off the screen.
+  // The long name mustn't push Saturday off the screen.
   const grid = page.locator("#calendar-grid");
   expect(await grid.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
