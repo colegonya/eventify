@@ -9,7 +9,7 @@ import { worstSeverity } from "@/lib/conflicts";
 import { dayLabel, formatISODate, isSameMonth, parseISODate } from "@/lib/dates";
 import { formatTime, layoutWeekRows } from "@/lib/timeGrid";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Phone only: the chosen day's events under the grid. */
 function DayList({ iso, events, markers, categoriesById, conflicts }) {
