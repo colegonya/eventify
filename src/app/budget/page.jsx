@@ -333,6 +333,7 @@ async function BudgetContent({ params }) {
                   <Link
                     key={i}
                     href={`/calendar?semester=${semester.id}&month=${linkedEvent.startDate.slice(0, 7)}&event=${linkedEvent.id}`}
+                    prefetch={false}
                     className="block py-0.5 wrap-anywhere transition-colors hover:underline"
                   >
                     {message}
@@ -383,7 +384,7 @@ async function BudgetContent({ params }) {
                   className="border-b border-paper-line bg-background transition-colors last:border-0 hover:bg-brand-ink/[0.02]"
                 >
                   <td className="p-3 wrap-anywhere">
-                    <Link href={row.href} className="font-medium text-brand-ink transition-colors hover:text-brand-primary hover:underline">
+                    <Link href={row.href} prefetch={false} className="font-medium text-brand-ink transition-colors hover:text-brand-primary hover:underline">
                       {row.event.name}
                     </Link>
                     <RecordSpend
@@ -437,6 +438,7 @@ async function BudgetContent({ params }) {
               <div className="flex items-start justify-between gap-2">
                 <Link
                   href={row.href}
+                  prefetch={false}
                   className="min-w-0 font-medium wrap-anywhere text-brand-ink transition-colors hover:text-brand-primary hover:underline"
                 >
                   {row.event.name}
@@ -782,6 +784,7 @@ function SortHeader({ label, sortKey, sort, href, right, width }) {
     >
       <Link
         href={href}
+        prefetch={false}
         scroll={false}
         className={`inline-block rounded-md px-2 py-1 transition-colors hover:bg-brand-ink/5 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${active ? "text-brand-primary" : ""}`}
       >
@@ -804,6 +807,7 @@ function MobileSortLinks({ keys, sort, hrefFor }) {
           <Link
             key={key}
             href={hrefFor(key)}
+            prefetch={false}
             scroll={false}
             className={`rounded-md px-2 py-1.5 capitalize transition-colors hover:bg-brand-ink/5 ${active ? "bg-brand-primary/10 font-semibold text-brand-primary" : ""}`}
           >

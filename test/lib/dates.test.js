@@ -161,6 +161,8 @@ describe("isValidTimeZone", () => {
   it("accepts IANA zone names and rejects anything else", () => {
     expect(isValidTimeZone("America/Los_Angeles")).toBe(true);
     expect(isValidTimeZone("UTC")).toBe(true);
+    // The last good zone is remembered, which must not carry over to a bad one.
+    expect(isValidTimeZone("UTC")).toBe(true);
     for (const bad of ["PST-ish", "Mars/Olympus", "", undefined, 42]) expect(isValidTimeZone(bad)).toBe(false);
   });
 });
