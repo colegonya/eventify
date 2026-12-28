@@ -84,6 +84,12 @@ test("recording spend adds the payment to the event", async ({ page }) => {
   expect(stored.actualSpend).toEqual([expect.objectContaining({ name: "Ice", amountCents: 4525 })]);
   await page.reload();
   await expect(page.getByText("$45.25").filter({ visible: true }).first()).toBeVisible();
+
+  // With a balance left the row still asks; once covered it only offers more.
+  await page.getByRole("button", { name: `Record spend for ${event.name}` }).filter({ visible: true }).click();
+  await page.getByLabel("Paid ($)").filter({ visible: true }).fill("154.75");
+  await page.getByRole("button", { name: "Save", exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByRole("button", { name: `Add payment for ${event.name}` }).filter({ visible: true })).toHaveText("Add payment");
 });
 
 test("a calendar marker saves, and a half-filled one says what's missing", async ({ page }) => {
