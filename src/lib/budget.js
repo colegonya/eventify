@@ -297,15 +297,16 @@ export function sharePct(pct) {
   return pct > 0 && pct < 0.5 ? "<1%" : `${Math.round(pct)}%`;
 }
 
+// One fixed locale, so the server and every browser print the same text. Built
+// once: making a formatter costs far more than using one, and the Budget page
+// prints hundreds of amounts.
+const DOLLARS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function centsToDisplay(cents) {
   // Rounded first, so a co-host's share of -0.3 cents isn't shown as "-$0.00".
-  // One fixed locale, so the server and every browser print the same text.
   const dollars = Math.round(cents) / 100;
   const sign = dollars < 0 ? "-" : "";
-  return `${sign}$${Math.abs(dollars).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return `${sign}$${DOLLARS.format(Math.abs(dollars))}`;
 }
 
 // Expected minus actual for one line. Positive means under plan, negative

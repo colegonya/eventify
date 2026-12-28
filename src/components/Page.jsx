@@ -1,3 +1,6 @@
+import { FreshOnArrival } from "@/components/FreshOnArrival";
+import { renderStamp } from "@/lib/renderStamp";
+
 /**
  * A page's outer spacing and its title row, laid out like the calendar's
  * toolbar: name on the left, controls on the right. The app title in the
@@ -10,7 +13,7 @@ export function Page({ title, actions, narrow = false, children }) {
         <h2 className="text-lg font-semibold text-brand-ink md:text-xl">{title}</h2>
         {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
       </div>
-      {children}
+      <FreshOnArrival stamp={renderStamp()}>{children}</FreshOnArrival>
     </div>
   );
 }

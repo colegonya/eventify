@@ -19,10 +19,23 @@ import { buildCalendarHref } from "@/lib/calendarUrl";
 import { shiftEvent } from "@/lib/calendarEvents";
 import { duplicateDraft } from "@/lib/duplicateEvent";
 import { daysBetween } from "@/lib/dates";
-import { getEditorSupportingDataAction, moveEventAction } from "@/lib/actions";
+import { moveEventAction } from "@/lib/actions";
 import { useModalDialog } from "@/components/useModalDialog";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { QuickAdd } from "@/components/calendar/QuickAdd";
+
+// Long enough that opening the calendar and leaving, or paging through it,
+// doesn't fetch the editor's data each time.
+const WARM_DELAY_MS = 500;
+// Data loaded ahead of time is dropped after this, and fetched on opening.
+const WARM_LIFETIME_MS = 5 * 60 * 1000;
+
+async function fetchEditorData(semesterId) {
+  const response = await fetch(`/calendar/editor-data?${new URLSearchParams({ semester: semesterId })}`);
+  // Signed out, the proxy answers with the login page instead.
+  if (!response.ok || response.redirected) throw new Error("Couldn't load the editor's data.");
+  return response.json();
+}
 
 function EventFormSkeleton() {
   return (
@@ -97,8 +110,7 @@ export function EditorProvider({
   categories,
   // Only set when the page loaded with the editor already open (a deep-linked
   // ?event=/?new= URL) — the server fetched the editor's supporting data
-  // up front for that case. See the fetch effect below for why this needs to
-  // suppress that first client-side fetch rather than just seeding state.
+  // up front for that case, so the form is in the first HTML.
   initialEditorData = null,
   children,
 }) {
@@ -196,44 +208,50 @@ export function EditorProvider({
 
   const dialogRef = useModalDialog(open, requestClose);
 
-  // Drink presets/groups, categorySpendStats, and equipmentExpectedCents —
-  // only consumed inside the dialog below — are fetched on demand when it
-  // opens instead of on every calendar view. Warm the EventForm chunk in
-  // parallel with the data fetch (dynamic() already lazy-loads it, but
-  // waiting to reference <EventForm> until data is ready would otherwise
-  // serialize the two); the actual mount still waits on `editorData`, since
-  // DrinkCalculator seeds its row state from `drinkItemGroups` only once, on
-  // mount, and wouldn't pick up the real groups if it mounted early on an
-  // empty placeholder.
-  const [editorData, setEditorData] = useState(initialEditorData);
+  // Drink presets/groups, categorySpendStats, and equipmentExpectedCents are
+  // only used inside the dialog below, so they aren't part of the page. They
+  // load just after it instead, along with the EventForm chunk, so the editor
+  // opens at once. The form's mount waits on `editorData`, since
+  // DrinkCalculator seeds its row state from `drinkItemGroups` only once.
+  const [loaded, setLoaded] = useState(initialEditorData && { semesterId, data: initialEditorData });
+  const editorData = loaded?.semesterId === semesterId ? loaded.data : null;
   const [loadFailed, setLoadFailed] = useState(false);
   // Bumped by "Try again" to run the fetch below once more.
   const [loadAttempt, setLoadAttempt] = useState(0);
-  // A deep-linked page load lands here with `open` already true on the very
-  // first render, and initialEditorData already holding what the server
-  // fetched for it — skip that one fetch so hydration doesn't blank the
-  // server-rendered form back to a skeleton just to re-fetch the same data.
-  // Gated on `open` too, not just `initialEditorData`: the page fetches that
-  // data speculatively off the URL alone (?event=/?new= present), so a stale
-  // ?event=<bad-id> link can hand us real initialEditorData while `open`
-  // still correctly computes false — that data went unused, and shouldn't
-  // make a later *genuine* open skip fetching fresh data for itself.
-  const skipNextFetch = useRef(open && initialEditorData !== null);
   const [, startTransition] = useTransition();
+
+  // Closed: load it ahead, and again whenever the calendar's events change. A
+  // failure is left for opening to report.
   useEffect(() => {
-    if (!open) return;
-    if (skipNextFetch.current) {
-      skipNextFetch.current = false;
-      return;
-    }
+    if (open) return;
+    let cancelled = false;
+    let expiry;
+    const timer = setTimeout(async () => {
+      import("@/components/EventForm");
+      const data = await fetchEditorData(semesterId).catch(() => null);
+      if (cancelled || !data) return;
+      setLoaded({ semesterId, data });
+      expiry = setTimeout(() => setLoaded(null), WARM_LIFETIME_MS);
+    }, WARM_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearTimeout(expiry);
+    };
+  }, [open, semesterId, events]);
+
+  // Opened before that finished, or on a link that already had the data (see
+  // initialEditorData).
+  const ready = editorData !== null;
+  useEffect(() => {
+    if (!open || ready) return;
     let cancelled = false;
     import("@/components/EventForm");
     startTransition(async () => {
-      setEditorData(null);
       setLoadFailed(false);
       try {
-        const data = await getEditorSupportingDataAction(semesterId);
-        if (!cancelled) setEditorData(data);
+        const data = await fetchEditorData(semesterId);
+        if (!cancelled) setLoaded({ semesterId, data });
       } catch {
         // Without this the skeleton would stay up forever.
         if (!cancelled) setLoadFailed(true);
@@ -242,7 +260,14 @@ export function EditorProvider({
     return () => {
       cancelled = true;
     };
-  }, [open, semesterId, loadAttempt]);
+  }, [open, ready, semesterId, loadAttempt]);
+
+  // Whatever happened in the editor can have changed it (a new drink, a
+  // purchase), so the next opening gets a new copy.
+  useEffect(() => {
+    if (!open) return;
+    return () => setLoaded(null);
+  }, [open]);
 
   // Drag-to-move shows the event on its new day as soon as it's dropped.
   // The optimistic copy lasts until the move's transition ends: by then the

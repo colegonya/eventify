@@ -158,8 +158,11 @@ test("deleting an event confirms with a toast", async ({ page }) => {
 });
 
 test("the editor offers Try again when it can't load", async ({ page }) => {
+  const connection = { down: true };
+  await page.route("**/calendar/editor-data*", (route) =>
+    connection.down ? route.abort("internetdisconnected") : route.fallback(),
+  );
   await page.goto(`/calendar?month=${month}`);
-  const connection = await flakyConnection(page);
   await page.getByRole("button", { name: "Add event", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
