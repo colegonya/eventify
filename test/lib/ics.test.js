@@ -20,7 +20,8 @@ const event = (overrides) => ({
   ...overrides,
 });
 
-const build = (events) => buildICS(events, "Fall 2026", categoriesById, "Pike");
+const build = (events, timeZone = "America/Los_Angeles") =>
+  buildICS(events, "Fall 2026", categoriesById, "Pike", timeZone);
 const lineOf = (ics, prefix) =>
   ics.split("\r\n").find((l) => l.startsWith(prefix));
 
@@ -47,16 +48,40 @@ describe("buildICS", () => {
   it("rolls DTEND past midnight rather than emitting a negative duration", () => {
     const ics = build([event({ startTime: "22:00", endTime: "00:30" })]);
 
-    expect(lineOf(ics, "DTSTART:")).toBe("DTSTART:20261024T220000");
-    // Same calendar date in, next date out: a VEVENT whose end precedes its
+    expect(lineOf(ics, "DTSTART:")).toBe("DTSTART:20261025T050000Z");
+    // 10pm to 12:30am Pacific. Same calendar date in, next date out: a VEVENT whose end precedes its
     // start gets rejected or mis-rendered on import.
-    expect(lineOf(ics, "DTEND:")).toBe("DTEND:20261025T003000");
+    expect(lineOf(ics, "DTEND:")).toBe("DTEND:20261025T073000Z");
   });
 
   it("gives a start-time-only event the default duration", () => {
     const ics = build([event({ startTime: "21:00" })]);
 
-    expect(lineOf(ics, "DTEND:")).toBe("DTEND:20261025T000000");
+    expect(lineOf(ics, "DTEND:")).toBe("DTEND:20261025T070000Z");
+  });
+
+  it("writes times as exact moments in the organization's time zone", () => {
+    const evening = event({ startTime: "20:00", endTime: "22:00" });
+
+    expect(lineOf(build([evening]), "DTSTART:")).toBe("DTSTART:20261025T030000Z");
+    expect(lineOf(build([evening], "America/New_York"), "DTSTART:")).toBe("DTSTART:20261025T000000Z");
+    expect(lineOf(build([evening], "Asia/Kolkata"), "DTEND:")).toBe("DTEND:20261024T163000Z");
+  });
+
+  it("follows daylight saving, so 8pm stays 8pm after the clocks change", () => {
+    const after = event({ startDate: "2026-11-07", endDate: "2026-11-07", startTime: "20:00", endTime: "22:00" });
+
+    expect(lineOf(build([after]), "DTSTART:")).toBe("DTSTART:20261108T040000Z");
+  });
+
+  it("never ends an event before it starts on the night an hour is skipped", () => {
+    // 2:30am doesn't exist on 2027-03-14 in Los Angeles, so it moves to 3:30,
+    // past the 3:00 end.
+    const skipped = event({ startDate: "2027-03-14", endDate: "2027-03-14", startTime: "02:30", endTime: "03:00" });
+    const ics = build([skipped]);
+
+    expect(lineOf(ics, "DTSTART:")).toBe("DTSTART:20270314T103000Z");
+    expect(lineOf(ics, "DTEND:") > "DTEND:20270314T103000Z").toBe(true);
   });
 
   it("escapes the characters that would otherwise break a field in two", () => {

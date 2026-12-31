@@ -15,6 +15,7 @@ import {
   eventDatesInRange,
   isValidTimeZone,
   todayInTimeZone,
+  zonedTimeConverter,
 } from "@/lib/dates";
 
 describe("ISO parsing and formatting", () => {
@@ -164,5 +165,29 @@ describe("isValidTimeZone", () => {
     // The last good zone is remembered, which must not carry over to a bad one.
     expect(isValidTimeZone("UTC")).toBe(true);
     for (const bad of ["PST-ish", "Mars/Olympus", "", undefined, 42]) expect(isValidTimeZone(bad)).toBe(false);
+  });
+});
+
+describe("zonedTimeConverter", () => {
+  const at = (timeZone, date, time) => zonedTimeConverter(timeZone)(date, time).toISOString();
+
+  it("uses the zone's offset on that date", () => {
+    expect(at("America/Los_Angeles", "2026-07-15", "20:00")).toBe("2026-07-16T03:00:00.000Z");
+    expect(at("America/Los_Angeles", "2026-01-15", "20:00")).toBe("2026-01-16T04:00:00.000Z");
+    expect(at("UTC", "2026-01-15", "00:00")).toBe("2026-01-15T00:00:00.000Z");
+    expect(at("Pacific/Auckland", "2026-01-15", "08:00")).toBe("2026-01-14T19:00:00.000Z");
+  });
+
+  it("is right on both sides of a clock change", () => {
+    // Clocks go back at 2am on 2026-11-01 and forward at 2am on 2027-03-14.
+    expect(at("America/Los_Angeles", "2026-11-01", "00:30")).toBe("2026-11-01T07:30:00.000Z");
+    expect(at("America/Los_Angeles", "2026-11-01", "02:00")).toBe("2026-11-01T10:00:00.000Z");
+    expect(at("America/Los_Angeles", "2027-03-14", "01:59")).toBe("2027-03-14T09:59:00.000Z");
+    expect(at("America/Los_Angeles", "2027-03-14", "03:00")).toBe("2027-03-14T10:00:00.000Z");
+  });
+
+  it("takes the first of a repeated time and moves a skipped one past the gap", () => {
+    expect(at("America/Los_Angeles", "2026-11-01", "01:30")).toBe("2026-11-01T08:30:00.000Z");
+    expect(at("America/Los_Angeles", "2027-03-14", "02:30")).toBe("2027-03-14T10:30:00.000Z");
   });
 });

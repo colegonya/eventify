@@ -2,6 +2,7 @@ import {
   addDays,
   parseISODate,
   formatISODate,
+  zonedTimeConverter,
   DEFAULT_DURATION_MINUTES,
 } from "@/lib/dates";
 
@@ -47,23 +48,25 @@ function dateStamp(iso) {
   return iso.replace(/-/g, "");
 }
 
-function timeStamp(time) {
-  const [hours, minutes] = time.split(":");
-  return `${hours.padStart(2, "0")}${minutes.padStart(2, "0")}00`;
-}
-
 function utcDateTimeStamp(date) {
   return (
     date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z"
   );
 }
 
+/**
+ * Times are saved as typed, in the organization's own time zone, so they're
+ * written here as exact UTC moments. Without a zone, a calendar app reads 8pm as
+ * 8pm wherever its owner happens to be. All-day events stay plain dates.
+ */
 export function buildICS(
   events,
   semesterLabel,
   categoriesById,
   chapterName,
+  timeZone,
 ) {
+  const toInstant = zonedTimeConverter(timeZone);
   const hostEvents = events.filter((e) => !categoriesById.get(e.category)?.isOtherOrgCategory);
   const now = utcDateTimeStamp(new Date());
 
@@ -81,27 +84,25 @@ export function buildICS(
     lines.push(`DTSTAMP:${now}`);
 
     if (event.startTime) {
-      const startStamp = `${dateStamp(event.startDate)}T${timeStamp(event.startTime)}`;
-      let endStamp;
+      const start = toInstant(event.startDate, event.startTime);
+      let end = null;
       if (event.endTime) {
-        endStamp = `${dateStamp(event.endDate)}T${timeStamp(event.endTime)}`;
         // An explicit end time at or before the start time on the same date
         // means the event runs past midnight (22:00-00:00, say), not
         // backwards. Roll DTEND forward a day so it's never before DTSTART --
         // real calendar clients can reject or badly mis-render a
-        // negative-duration VEVENT on import. The zero-padded stamp format
-        // sorts lexicographically the same as chronologically, so a plain
-        // string comparison is enough to detect it.
-        if (endStamp <= startStamp) {
-          const rolledEndDate = formatISODate(addDays(parseISODate(event.endDate), 1));
-          endStamp = `${dateStamp(rolledEndDate)}T${timeStamp(event.endTime)}`;
-        }
-      } else {
-        const end = addMinutesToDateTime(event.startDate, event.startTime, DEFAULT_DURATION_MINUTES);
-        endStamp = `${dateStamp(end.date)}T${end.time}`;
+        // negative-duration VEVENT on import. Zero-padded values sort the
+        // same as text as they do as times.
+        const sortable = (date, time) => `${date}T${time.padStart(5, "0")}`;
+        const endsNextDay = sortable(event.endDate, event.endTime) <= sortable(event.startDate, event.startTime);
+        const endDate = endsNextDay ? formatISODate(addDays(parseISODate(event.endDate), 1)) : event.endDate;
+        end = toInstant(endDate, event.endTime);
       }
-      lines.push(`DTSTART:${startStamp}`);
-      lines.push(`DTEND:${endStamp}`);
+      // Covers a missing end time, and a start in the hour the clocks skip,
+      // which can move past its own end.
+      if (!end || end <= start) end = new Date(start.getTime() + DEFAULT_DURATION_MINUTES * 60_000);
+      lines.push(`DTSTART:${utcDateTimeStamp(start)}`);
+      lines.push(`DTEND:${utcDateTimeStamp(end)}`);
     } else {
       const exclusiveEnd = formatISODate(addDays(parseISODate(event.endDate), 1));
       lines.push(`DTSTART;VALUE=DATE:${dateStamp(event.startDate)}`);
@@ -122,21 +123,4 @@ export function buildICS(
   lines.push("END:VCALENDAR");
 
   return lines.map(foldLine).join("\r\n") + "\r\n";
-}
-
-function addMinutesToDateTime(
-  dateIso,
-  time,
-  minutes,
-) {
-  const [hours, mins] = time.split(":").map(Number);
-  const totalMinutes = hours * 60 + mins + minutes;
-  const dayOffset = Math.floor(totalMinutes / (24 * 60));
-  const minuteOfDay = totalMinutes - dayOffset * 24 * 60;
-  const h = Math.floor(minuteOfDay / 60).toString().padStart(2, "0");
-  const m = (minuteOfDay % 60).toString().padStart(2, "0");
-  return {
-    date: formatISODate(addDays(parseISODate(dateIso), dayOffset)),
-    time: `${h}${m}00`,
-  };
 }

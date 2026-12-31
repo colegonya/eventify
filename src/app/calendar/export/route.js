@@ -15,7 +15,7 @@ export async function GET(request) {
     getCategories(),
   ]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
-  const ics = buildICS(events, semester.label, categoriesById, chapterName);
+  const ics = buildICS(events, semester.label, categoriesById, chapterName, timeZone);
 
   return new Response(ics, {
     headers: {

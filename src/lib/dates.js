@@ -196,3 +196,40 @@ export function todayInTimeZone(timeZone, now = new Date()) {
   );
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+
+/**
+ * Returns a function that turns a saved date and time ("2026-10-24", "22:00")
+ * into the moment it happens in timeZone, as a Date. One converter does a whole
+ * list, since building a formatter is the slow part.
+ *
+ * On the two nights a year the clocks change, a time that happens twice means
+ * the first one, and a time that is skipped lands just after the gap (2:30am
+ * becomes 3:30am), which is what RFC 5545 asks calendar apps to do.
+ */
+export function zonedTimeConverter(timeZone) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
+  const offsetAt = (ms) => {
+    const parts = Object.fromEntries(formatter.formatToParts(ms).map((part) => [part.type, Number(part.value)]));
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - ms;
+  };
+
+  return (dateIso, time) => {
+    const [year, month, day] = dateIso.split("-").map(Number);
+    const [hours, minutes] = time.split(":").map(Number);
+    const wall = Date.UTC(year, month - 1, day, hours, minutes);
+    // The zone's offsets on either side of any clock change near this time.
+    const before = offsetAt(wall - MS_PER_DAY);
+    const after = offsetAt(wall + MS_PER_DAY);
+    const offset = [before, after].find((candidate) => offsetAt(wall - candidate) === candidate) ?? before;
+    return new Date(wall - offset);
+  };
+}
